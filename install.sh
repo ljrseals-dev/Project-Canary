@@ -8,6 +8,7 @@ command -v chromium >/dev/null || command -v chromium-browser >/dev/null || sudo
 make -C northstar build/northstar
 python3 test.py
 python3 test_canary.py
+python3 test_tui.py
 python3 canary.py
 sh slotwriter/test.sh
 sh slotwriter/test_update.sh

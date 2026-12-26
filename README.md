@@ -15,3 +15,7 @@ It runs before every approved run; failure means nothing runs. Each approved run
 Slots are image files and markers live in the data folder. No bootloader calls this yet, so no real system
 is updated. No TUF metadata, so an older signed image is accepted (no rollback-attack protection).
 Keep the trusted public key somewhere the updater's user cannot change it.
+
+## Terminal view
+With `agentos.py` running: `python3 tui.py` (over SSH: `ssh -t HOST python3 /path/tui.py`).
+Every run needs your approval, and only after the whole card has been on screen.
