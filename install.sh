@@ -9,6 +9,7 @@ make -C northstar build/northstar
 python3 test.py
 python3 test_canary.py
 python3 test_tui.py
+python3 test_data.py
 python3 canary.py
 sh slotwriter/test.sh
 sh slotwriter/test_update.sh

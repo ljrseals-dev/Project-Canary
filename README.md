@@ -19,3 +19,10 @@ Keep the trusted public key somewhere the updater's user cannot change it.
 ## Terminal view
 With `agentos.py` running: `python3 tui.py` (over SSH: `ssh -t HOST python3 /path/tui.py`).
 Every run needs your approval, and only after the whole card has been on screen.
+
+## Shared data
+    python3 datastore.py add ~/my-docs
+    python3 datastore.py grant seals ~/my-docs
+The desktop then sends matching passages to the model. `search ntk ...` gives the same store to other tools.
+Grants are a rule inside this program, not access control: any program running as your user can read data.db.
+Search matches words, not meaning. Voltron reads only 64 bytes, so it gains nothing from this.
