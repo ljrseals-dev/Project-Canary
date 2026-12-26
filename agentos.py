@@ -60,9 +60,19 @@ def generate(goal,risk,budget):
 
 def limits():
     resource.setrlimit(resource.RLIMIT_CPU,(10,10))
-    resource.setrlimit(resource.RLIMIT_AS,(1<<30,1<<30))
+    if sys.platform!="darwin": resource.setrlimit(resource.RLIMIT_AS,(1<<30,1<<30))  # no memory cap on macOS
     resource.setrlimit(resource.RLIMIT_FSIZE,(1<<22,1<<22))
+def darwin_command():
+    """macOS Seatbelt via sandbox-exec (deprecated by Apple). Unverified; the canary must pass."""
+    sb=shutil.which("sandbox-exec")
+    if not sb: raise RuntimeError("sandbox-exec is not available.")
+    roots={"/usr","/bin","/System","/Library","/private/var/db/dyld",os.path.realpath(sys.base_prefix)}
+    profile=("(version 1)(deny default)(allow process-exec)(allow process-fork)(allow sysctl-read)"
+             "(allow file-read-metadata)(allow file-read* (literal \"/\") (literal \"/dev/urandom\")"
+             +"".join(f" (subpath {json.dumps(r)})" for r in sorted(roots))+")")
+    return [sb,"-p",profile,os.path.realpath(sys.executable),"-I","-"]
 def sandbox_command():
+    if sys.platform=="darwin": return darwin_command()
     bw=shutil.which("bwrap")
     if not bw: raise RuntimeError("bubblewrap is not installed.")
     cmd=[bw,"--unshare-all","--die-with-parent","--new-session","--clearenv","--ro-bind","/usr","/usr"]
@@ -115,7 +125,7 @@ class H(BaseHTTPRequestHandler):
         self.send_response(code); self.send_header("Content-Type",kind); self.end_headers(); self.wfile.write(body)
     def local(self): return self.headers.get("Host") in(f"127.0.0.1:{PORT}",f"localhost:{PORT}")
     def state(self,error=""):
-        return json.dumps({"task":TASK,"facts":facts(),"ledger":records()[-20:] if verify() else [],"ok":verify(),"sandbox":bool(shutil.which("bwrap")),"error":error,"northstar":northstar()}).encode()
+        return json.dumps({"task":TASK,"facts":facts(),"ledger":records()[-20:] if verify() else [],"ok":verify(),"sandbox":bool(shutil.which("sandbox-exec" if sys.platform=="darwin" else "bwrap")),"error":error,"northstar":northstar()}).encode()
     def do_GET(self):
         if not self.local(): return self.send(403,b"{}")
         if self.path=="/state": return self.send(200,self.state())
