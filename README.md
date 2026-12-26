@@ -26,3 +26,8 @@ Every run needs your approval, and only after the whole card has been on screen.
 The desktop then sends matching passages to the model. `search ntk ...` gives the same store to other tools.
 Grants are a rule inside this program, not access control: any program running as your user can read data.db.
 Search matches words, not meaning. Voltron reads only 64 bytes, so it gains nothing from this.
+
+## Compiler
+Start a goal with `myc:` to have the model write C-subset code, checked and run by `mymodular/`
+inside the sandbox (Linux only). Build it with `make -C mymodular`. Its `1/0` and bad array indexes
+give no error.

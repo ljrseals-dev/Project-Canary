@@ -10,6 +10,8 @@ python3 test.py
 python3 test_canary.py
 python3 test_tui.py
 python3 test_data.py
+make -C mymodular
+python3 test_myc.py
 python3 canary.py
 sh slotwriter/test.sh
 sh slotwriter/test_update.sh
