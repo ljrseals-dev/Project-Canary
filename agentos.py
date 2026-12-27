@@ -108,7 +108,7 @@ def sandbox(code):
 
 def bundle(canary_message):
     """Save what is needed to repeat one approved run."""
-    d=os.path.join(DATA,"reproduce",f"{int(time.time())}-{TASK['sha'][:12]}")
+    d=os.path.join(DATA,"reproduce",f"{time.time_ns()}-{TASK['sha'][:12]}")
     os.makedirs(d)
     is_myc=TASK["lang"]=="myc"
     with open(os.path.join(d,"code.myc" if is_myc else "code.py"),"w",newline="") as f: f.write(TASK["code"])
