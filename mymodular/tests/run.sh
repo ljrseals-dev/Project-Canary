@@ -21,5 +21,17 @@ else
   echo "FAIL textual IR frontend (O0 rc=$ir0, O1 rc=$ir1)"
   echo "$out0"; echo "$out1"; fail=1
 fi
+expect_runtime_failure() {
+  file=$1; needle=$2; rc=0
+  output=$("$bin" -O1 "$file" 2>&1) || rc=$?
+  if [ "$rc" != 0 ] && echo "$output" | grep -q "$needle"; then
+    echo "ok   runtime guard: $needle"
+  else
+    echo "FAIL runtime guard: $needle (rc=$rc)"
+    echo "$output"; fail=1
+  fi
+}
+expect_runtime_failure tests/oob.myc "array read out of bounds"
+expect_runtime_failure tests/divzero.myc "division or modulo by zero"
 . tests/limits.sh
 rm -f "$bin"; exit $fail
