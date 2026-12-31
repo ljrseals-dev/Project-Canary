@@ -59,8 +59,10 @@ class AuthorizationAdapter:
     KNOWN_ADAPTERS = frozenset({"agentic_os"})
     KNOWN_OPERATIONS = frozenset({"read", "write", "execute", "external", "install", "delete"})
     def __init__(self, signature_verifier: Callable[[dict], bool] | None = None,
-                 consumed_approval_ids: set[str] | None = None):
+                 consumed_approval_ids: set[str] | None = None,
+                 trust_verifier: Callable[[Mapping[str, Any]], bool] | None = None):
         self.signature_verifier = signature_verifier
+        self.trust_verifier = trust_verifier
         self.consumed_approval_ids = consumed_approval_ids if consumed_approval_ids is not None else set()
 
     def authorize(self, request: AuthorizationRequest, *, now: float | None = None) -> dict:
@@ -95,6 +97,14 @@ class AuthorizationAdapter:
         eval_record = manifest.get("eval_record")
         if not isinstance(eval_record, Mapping) or eval_record.get("source_revision") != request.target_revision:
             return deny("DENY", "verification_record_revision_mismatch")
+        if self.trust_verifier is None:
+            return deny("GATED", "trusted_evidence_verifier_missing")
+        try:
+            provenance_verified = self.trust_verifier(manifest) is True
+        except Exception:
+            provenance_verified = False
+        if not provenance_verified:
+            return deny("GATED", "trust_provenance_unverified")
         trust = kernel_contract.assess_trust(manifest)
         if trust["state"] != "VERIFIED":
             return deny("GATED", "trust_evidence_incomplete")
