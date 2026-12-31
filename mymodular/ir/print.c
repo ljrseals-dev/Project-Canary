@@ -34,6 +34,7 @@ void ir_print_module(FILE *out, ir_module_t *m) {
                 else if (in->op == IR_BR) fprintf(out, " B%d", in->target[0]);
                 else if (in->op == IR_BRCOND) { fputc(' ', out); pval(out, in->a); fprintf(out, " -> B%d, B%d", in->target[0], in->target[1]); }
                 else if (in->op == IR_STORE) { fputc(' ', out); pval(out, in->a); fputc('[', out); pval(out, in->b); fputs("] = ", out); pval(out, in->c); }
+                else if (in->op == IR_CONST || in->op == IR_ALLOC) { fputc(' ', out); pval(out, in->a); }
                 else if (ir_instr_nuses(in)) {
                     for (int k = 0; k < ir_instr_nuses(in); k++) { fputc(k ? ',' : ' ', out); ir_val_t *v = ir_instr_use(in, k); if (v) pval(out, *v); }
                 }
