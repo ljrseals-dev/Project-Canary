@@ -96,7 +96,7 @@ class HarnessAdapterTests(unittest.TestCase):
         approval={"approval_id":"digest","request_id":"req-1","principal":"agent-1",
             "action":"write","target":REPO+"@"+REV+":file","artifact_sha256":"c"*64,
             "expires_at":9999,"approver":"human","single_use":True,"signature":"ok"}
-        adapter=AuthorizationAdapter(signature_verifier=lambda a:True)
+        adapter=AuthorizationAdapter(signature_verifier=lambda a:True,trust_verifier=lambda m:True)
         d=adapter.authorize(request(operation="write",resource="file",approval=approval),now=1)
         self.assertEqual(d["reason"],"approval_binding_mismatch")
 
@@ -104,7 +104,7 @@ class HarnessAdapterTests(unittest.TestCase):
         approval={"approval_id":"a1","request_id":"req-1","principal":"agent-1",
             "action":"write","target":REPO+"@"+REV+":file","artifact_sha256":DIGEST,
             "expires_at":9999,"approver":"human","single_use":True,"signature":"ok"}
-        adapter=AuthorizationAdapter(signature_verifier=lambda a:True)
+        adapter=AuthorizationAdapter(signature_verifier=lambda a:True,trust_verifier=lambda m:True)
         req=request(operation="write",resource="file",approval=approval)
         self.assertEqual(adapter.authorize(req,now=1)["decision"],"ALLOW")
         self.assertEqual(adapter.authorize(req,now=1)["reason"],"approval_replayed")
