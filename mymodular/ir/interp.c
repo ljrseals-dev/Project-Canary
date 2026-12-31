@@ -96,7 +96,8 @@ static int exec_func(ir_func_t *fn, int32_t *args, int nargs) {
         if (next_b < 0) break;
     }
     if (steps >= 10000000) { runtime_error("instruction step limit exceeded"); return 0; }
-    return 1;
+    runtime_error("control flow left function without return");
+    return 0;
 }
 
 int ir_interp_print(int32_t v) { printf("%d\n", v); return 0; }
@@ -104,6 +105,11 @@ int ir_interp_print(int32_t v) { printf("%d\n", v); return 0; }
 ir_module_t *g_module;
 
 int ir_run_module(ir_module_t *m, const char *entry) {
+    char verify_error[256] = "";
+    if (ir_verify_module(m, verify_error, sizeof verify_error)) {
+        fprintf(stderr, "interp: invalid IR: %s\\n", verify_error);
+        return 1;
+    }
     g_module = m;
     g_depth = 0;
     g_failed = 0;
