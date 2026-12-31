@@ -132,6 +132,7 @@ static void emit(P *p, ir_instr_t in) { ir_block_append(p->fn->blocks[p->cur], i
 static int new_block(P *p) { return ir_func_new_block(p->fn); }
 
 static ir_val_t parse_expr(P *p);
+static ir_val_t binop(P *p, ir_opcode_t op, ir_val_t a, ir_val_t b);
 #define MAX_NEST 1000
 static void enter(P *p) { if (++p->depth > MAX_NEST) error(p, "nesting too deep"); }
 
@@ -143,7 +144,7 @@ static ir_val_t primary_body(P *p) {
     if (p->tk == T_NUM) { int32_t v = p->num; advance(p); return vimm(v); }
     if (p->tk == T_LP) { advance(p); ir_val_t v = parse_expr(p); expect(p, T_RP, ")"); return v; }
     if (p->tk == T_MINUS) { advance(p); ir_val_t v = parse_primary(p); int r = new_vreg(p); emit(p, (ir_instr_t){.op=IR_NEG,.a=v,.dst=r,.target={-1,-1}}); return vreg(r); }
-    if (p->tk == T_BANG) { advance(p); ir_val_t v = parse_primary(p); int r = new_vreg(p); emit(p, (ir_instr_t){.op=IR_NOT,.a=v,.dst=r,.target={-1,-1}}); return vreg(r); }
+    if (p->tk == T_BANG) { advance(p); ir_val_t v = parse_primary(p); return binop(p, IR_EQ, v, vimm(0)); }
     if (p->tk == T_TILDE) { advance(p); ir_val_t v = parse_primary(p); int r = new_vreg(p); emit(p, (ir_instr_t){.op=IR_NOT,.a=v,.dst=r,.target={-1,-1}}); return vreg(r); }
     if (p->tk == T_ID) {
         char name[64]; strcpy(name, p->text); advance(p);
@@ -240,22 +241,38 @@ static ir_val_t parse_land(P *p) {
     ir_val_t v = parse_binor(p);
     while (p->tk == T_ANDAND) {
         advance(p);
-        int t = new_block(p), f = new_block(p), j = new_block(p), end = new_block(p);
-        (void)t; (void)f;
-        emit(p, ir_mk_brcond(v, t, f));
-        p->cur = t; ir_val_t r = parse_binor(p); emit(p, ir_mk_brcond(r, j, f));
-        p->cur = f; int rv = new_vreg(p); emit(p, ir_mk_const(0)); (void)rv;
-        p->cur = j; int res = new_vreg(p); ir_instr_t c1 = ir_mk_const(1); c1.dst = res; emit(p, c1);
-        emit(p, ir_mk_br(end));
-        p->cur = end;
+        int rhs_b = new_block(p), false_b = new_block(p), end_b = new_block(p);
+        int res = new_vreg(p);
+        emit(p, ir_mk_brcond(v, rhs_b, false_b));
+        p->cur = rhs_b;
+        ir_val_t rhs = parse_binor(p);
+        ir_instr_t set_rhs = ir_mk_mov(binop(p, IR_NE, rhs, vimm(0))); set_rhs.dst = res; emit(p, set_rhs);
+        emit(p, ir_mk_br(end_b));
+        p->cur = false_b;
+        ir_instr_t set_false = ir_mk_const(0); set_false.dst = res; emit(p, set_false);
+        emit(p, ir_mk_br(end_b));
+        p->cur = end_b;
         v = vreg(res);
-        (void)j;
     }
     return v;
 }
 static ir_val_t parse_lor(P *p) {
     ir_val_t v = parse_land(p);
-    while (p->tk == T_OROR) { advance(p); v = binop(p, IR_OR, v, parse_land(p)); }
+    while (p->tk == T_OROR) {
+        advance(p);
+        int true_b = new_block(p), rhs_b = new_block(p), end_b = new_block(p);
+        int res = new_vreg(p);
+        emit(p, ir_mk_brcond(v, true_b, rhs_b));
+        p->cur = true_b;
+        ir_instr_t set_true = ir_mk_const(1); set_true.dst = res; emit(p, set_true);
+        emit(p, ir_mk_br(end_b));
+        p->cur = rhs_b;
+        ir_val_t rhs = parse_land(p);
+        ir_instr_t set_rhs = ir_mk_mov(binop(p, IR_NE, rhs, vimm(0))); set_rhs.dst = res; emit(p, set_rhs);
+        emit(p, ir_mk_br(end_b));
+        p->cur = end_b;
+        v = vreg(res);
+    }
     return v;
 }
 
@@ -388,6 +405,7 @@ static void stmt_body(P *p) {
         p->cur = cond_b;
         ir_val_t c = parse_expr(p); expect(p, T_RP, ")");
         emit(p, ir_mk_brcond(c, body_b, end_b));
+        if (p->nloop == 64) error(p, "loop nesting too deep");
         p->brk[p->nloop] = end_b; p->cont[p->nloop] = cond_b; p->nloop++;
         p->cur = body_b; parse_stmt(p);
         emit(p, ir_mk_br(cond_b));
@@ -397,19 +415,25 @@ static void stmt_body(P *p) {
     }
     if (p->tk == T_FOR) {
         advance(p); expect(p, T_LP, "(");
-        if (p->tk != T_SEMI) { parse_expr(p); } expect(p, T_SEMI, ";");
+        int saved_syms = p->nsyms;
+        if (p->tk == T_INT) parse_decl(p);
+        else { if (p->tk != T_SEMI) (void)parse_expr(p); expect(p, T_SEMI, ";"); }
         int cond_b = new_block(p), body_b = new_block(p), step_b = new_block(p), end_b = new_block(p);
         emit(p, ir_mk_br(cond_b));
         p->cur = cond_b;
         ir_val_t c = (p->tk != T_SEMI) ? parse_expr(p) : vimm(1);
         expect(p, T_SEMI, ";");
         emit(p, ir_mk_brcond(c, body_b, end_b));
+        if (p->nloop == 64) error(p, "loop nesting too deep");
         p->brk[p->nloop] = end_b; p->cont[p->nloop] = step_b; p->nloop++;
         p->cur = body_b; parse_stmt(p);
         emit(p, ir_mk_br(step_b));
-        p->cur = step_b; (void)parse_expr(p); expect(p, T_RP, ")");
+        p->cur = step_b;
+        if (p->tk != T_RP) (void)parse_expr(p);
+        expect(p, T_RP, ")");
         emit(p, ir_mk_br(cond_b));
         p->nloop--;
+        p->nsyms = saved_syms;
         p->cur = end_b;
         return;
     }
@@ -456,6 +480,7 @@ int myc_parse(const char *src, const char *filename, ir_module_t *m, char *err, 
             do {
                 if (p.tk == T_VOID) { advance(&p); break; }
                 if (p.tk != T_INT) error(&p, "expected 'int' parameter");
+                if (np == 16) error(&p, "too many parameters (max 16)");
                 advance(&p);
                 strcpy(pnames[np], p.text);
                 expect(&p, T_ID, "parameter name");

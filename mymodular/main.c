@@ -60,15 +60,31 @@ int main(int argc, char **argv) {
 
     ir_module_t *m = ir_module_new();
     char err[512] = "";
-    if (fe->parse(src, file, m, err, sizeof err)) { fprintf(stderr, "%s\n", err); return 1; }
+    int parse_rc = fe->parse(src, file, m, err, sizeof err);
     free(src);
+    if (parse_rc) { fprintf(stderr, "%s\n", err); ir_module_free(m); return 1; }
+    if (ir_verify_module(m, err, sizeof err)) {
+        fprintf(stderr, "IR verification: %s\n", err);
+        ir_module_free(m);
+        return 1;
+    }
 
     char *names[32]; int n = pass_parse_pipeline(pipeline, names, 32, err, sizeof err);
     if (n < 0) { fprintf(stderr, "pipeline: %s\n", err); return 1; }
 
     pass_opts_t opts = { verify_each, trace_ir ? stderr : NULL, stats };
-    if (pass_pipeline_run(m, names, n, &opts, err, sizeof err)) { fprintf(stderr, "%s\n", err); return 1; }
+    if (pass_pipeline_run(m, names, n, &opts, err, sizeof err)) {
+        fprintf(stderr, "%s\n", err);
+        for (int i = 0; i < n; i++) free(names[i]);
+        ir_module_free(m);
+        return 1;
+    }
     for (int i = 0; i < n; i++) free(names[i]);
+    if (ir_verify_module(m, err, sizeof err)) {
+        fprintf(stderr, "IR verification: %s\n", err);
+        ir_module_free(m);
+        return 1;
+    }
 
     if (emit_ir) { ir_print_module(stdout, m); ir_module_free(m); return 0; }
     if (run) { int r = ir_run_module(m, "main"); ir_module_free(m); return r & 0xff; }

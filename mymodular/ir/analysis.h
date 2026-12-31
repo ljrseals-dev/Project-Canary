@@ -7,7 +7,7 @@
 #define AN_ALL   3u
 
 typedef struct {
-    int   ns;       /* number of successors of each block */
+    int   ns;       /* number of blocks in the function */
     int **succ;     /* successor lists */
     char *reach;    /* reachable from entry */
 } ir_cfg_t;

@@ -1,87 +1,75 @@
 # mymodular
 
-A small modular C compiler: a C-subset frontend (myc), a mutable IR,
-composable optimization passes, and a reference interpreter. MIT licensed.
+mymodular is a modular C11 compiler for a deliberately small, documented C-like language. It includes a lexer/parser frontend, mutable intermediate representation (IR), IR verifier, composable optimization passes, a textual IR frontend, and a reference interpreter backend.
 
-## Status
+## Build and test
 
-This tree is a complete reconstruction of the core compiler. All files required
-by the Makefile are present:
+Prerequisites: a C11 compiler (cc, GCC, or Clang), make, and a POSIX shell.
 
-- frontend/frontend.h, frontend/frontend.c
-- pass/pass.h, pass/constfold.c, pass/dce.c, pass/layout.c
-- full IR core, peephole, driver, etc.
+    make clean all
+    make test
 
-Honest caveat: the code has not been compiled in this packaging environment.
-On first `make` you may need to fix one or two minor issues (missing include
-or prototype). Sources are written for -std=c11.
-
-## Build
-
-    make
-
-Prerequisites: any C11 compiler (cc, gcc, or clang), make, and a normal libc.
+The test runner builds a separate AddressSanitizer/UndefinedBehaviorSanitizer binary, runs sample programs with both -O0 and -O1, compares output and exit status, exercises textual IR parsing, and checks hostile/runtime inputs.
 
 ## Usage
 
-    ./mymodular [-O0|-O1] [--passes=a,b,c] [--emit-ir] [--stats] [--verify-each] file.myc
+    ./mymodular [-O0|-O1] [--passes=a,b,c] [--emit-ir] [--stats] [--verify-each] [--trace-ir] file.myc
+    ./mymodular [-O0|-O1] [--emit-ir] [--verify-each] file.ir
 
-- -O0  no optimizations
-- -O1  constfold,peephole,constfold,dce,peephole,dce,layout
-- --emit-ir  print IR after the pipeline and exit
-- --run (default)  interpret the resulting IR (entry point main)
-- --stats  print per-pass change counts
-- --verify-each  run the IR verifier after every pass
+- -O0: no optimization passes.
+- -O1: constfold,peephole,constfold,dce,peephole,dce,layout.
+- --passes=a,b,c: run an explicit registered pass pipeline.
+- --emit-ir: print verified IR instead of executing it.
+- --verify-each: verify IR after every optimization pass (IR is also verified before and after the pipeline).
+- --stats: print per-pass change counts to stderr.
+- --trace-ir: print IR after each pass to stderr.
+- --list-passes / --list-frontends: list registered components.
 
-## Example
+The default execution backend is the reference interpreter. There is no native machine-code or object-file backend in this implementation.
 
-    cat > fib.myc <<'EOF'
-    int fib(int n) {
-        if (n < 2) return n;
-        return fib(n - 1) + fib(n - 2);
-    }
-    int main(void) {
-        int i;
-        for (i = 0; i < 10; i = i + 1)
-            print(fib(i));
-        return 0;
-    }
-    EOF
+## Supported source language
 
-    ./mymodular --stats fib.myc
-    # expected output: 0 1 1 2 3 5 8 13 21 34
+The .myc frontend supports:
 
-## Layout
+- int and void function definitions; functions may have up to 16 integer parameters.
+- Local integer variables and fixed-size, one-dimensional integer arrays.
+- Integer literals, function calls, and print(expression).
+- Unary -, logical !, and bitwise ~.
+- Arithmetic +, -, *, /, %; comparisons; bitwise &, |, ^; shifts; and short-circuit && and ||.
+- Assignment and compound assignment, postfix ++ and --.
+- if/else, while, for, break, continue, and return.
+- C/C++ style single-line and C-style block comments.
 
-    mymodular/
-    ├── Makefile
-    ├── README.md
-    ├── LICENSE
-    ├── main.c
-    ├── frontend/
-    │   ├── frontend.h
-    │   ├── frontend.c
-    │   └── myc.c
-    ├── ir/
-    │   ├── util.h / util.c
-    │   ├── module.h / module.c
-    │   ├── analysis.h / analysis.c
-    │   ├── eval.c
-    │   ├── verify.c
-    │   ├── print.c
-    │   ├── parse.c          (stub)
-    │   └── interp.c
-    └── pass/
-        ├── pass.h / pass.c
-        ├── constfold.c
-        ├── dce.c
-        ├── peephole.c
-        └── layout.c
+This is a subset language, not a conforming ISO C compiler. It does not implement preprocessing, includes, globals, structs, unions, floating point, strings, function prototypes, pointer arithmetic/dereference, multidimensional arrays, or native code generation. The print builtin accepts one integer argument.
 
-## Notes
+## Textual IR
 
-- Every value is a 32-bit int. Arrays are word-addressed.
-- The only backend is the IR interpreter. Native assembly emitters and the
-  advanced passes (GVN, SCCP, SSA, etc.) from later project notes are not in
-  this core tree.
-- No telemetry; diagnostics go to stderr only.
+The .ir frontend parses the canonical syntax emitted by --emit-ir, including functions, basic blocks, register/immediate operands, calls, memory operations, and branches. The compiler verifies parsed IR and optimized IR before execution or emission.
+
+## Safety and runtime limits
+
+- The interpreter rejects functions requiring more than 256 virtual registers.
+- Calls support at most 16 arguments; recursion is capped at 1,000 active calls.
+- Each invocation has a 10,000,000-instruction execution limit.
+- The interpreter heap is 65,536 integer words. Allocations are checked and array reads/writes must remain within the allocated array.
+- Division and modulo by zero are runtime errors and are not folded into constants.
+- The parser limits recursive syntax nesting to 1,000 and tracks at most 1,024 active symbols per function.
+
+These limits are intentional constraints of the reference runtime, not claims of unrestricted C compatibility.
+
+## Architecture
+
+    source (.myc) ---+
+                     +-- frontend --> IR --> verifier --> optimization passes
+    text IR (.ir) ---+                                      |
+                                                            v
+                                               verifier --> interpreter
+
+- frontend/: source and textual-IR frontend registry.
+- ir/: IR model, parsing, printing, verification, CFG/liveness analyses, and interpreter.
+- pass/: constant folding, dead-code elimination, peephole simplification, and block layout.
+- tests/: semantic, optimization-equivalence, IR frontend, limits, and runtime-guard tests.
+
+## License
+
+MIT. See LICENSE.
