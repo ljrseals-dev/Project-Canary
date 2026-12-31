@@ -1,0 +1,20 @@
+{
+  "component": "Project-Canary Agentic OS kernel foundation",
+  "named_owner": "ljrseals-dev",
+  "prompt_spec_id": "CANARY-KERNEL-FOUNDATION-001@1.0.0",
+  "eval_suite": "tests/test_kernel_contract.py",
+  "eval_record": {
+    "result": "NOT_RUN",
+    "tests_total": 0,
+    "tests_passed": 0,
+    "pass_rate": "UNRECORDED",
+    "suite": "tests/test_kernel_contract.py",
+    "prompt_spec_id": "CANARY-KERNEL-FOUNDATION-001@1.0.0",
+    "source_revision": null
+  },
+  "trust_state": "GATED",
+  "notes": [
+    "A passing, revision-bound evaluation record is required before VERIFIED.",
+    "Repository ownership does not imply authorization for privileged operations."
+  ]
+}
