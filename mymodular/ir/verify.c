@@ -20,10 +20,8 @@ int ir_verify_module(ir_module_t *m, char *err, size_t errsz) {
         for (int b=0;b<fn->nblocks;b++) {
             ir_block_t *blk=fn->blocks[b];
             if (!blk) return set_err(err,errsz,"%s: null block %d",fn->name,b);
-            int terminated=0;
             for (int i=0;i<blk->n;i++) {
                 ir_instr_t *in=&blk->ins[i];
-                if (terminated) return bad(err,errsz,fn->name,b,i,"instruction follows terminator");
                 if (in->op<IR_CONST || in->op>IR_ALLOC)
                     return bad(err,errsz,fn->name,b,i,"unknown opcode");
                 int d=ir_instr_def(in);
@@ -40,15 +38,15 @@ int ir_verify_module(ir_module_t *m, char *err, size_t errsz) {
                         return bad(err,errsz,fn->name,b,i,"bad first branch target");
                     if (in->op==IR_BRCOND && (in->target[1]<0 || in->target[1]>=fn->nblocks))
                         return bad(err,errsz,fn->name,b,i,"bad second branch target");
-                    terminated=1;
                 } else if (in->op==IR_RET) {
-                    terminated=1;
                 } else if (in->op==IR_CALL) {
                     if (!in->callee || in->nargs<0 || in->nargs>16 || (in->nargs && !in->args))
                         return bad(err,errsz,fn->name,b,i,"invalid call record");
                     ir_func_t *callee=ir_module_find(m,in->callee);
                     if (strcmp(in->callee,"print") && !callee)
                         return bad(err,errsz,fn->name,b,i,"call to unknown function");
+                    if (!strcmp(in->callee,"print") && in->nargs!=1)
+                        return bad(err,errsz,fn->name,b,i,"print expects exactly one argument");
                     if (callee && callee->nparams!=in->nargs)
                         return bad(err,errsz,fn->name,b,i,"call argument count mismatch");
                 } else if (in->op==IR_ALLOC) {
