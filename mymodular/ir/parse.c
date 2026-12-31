@@ -92,7 +92,7 @@ static int parse_instruction(char *p, ir_block_t *blk, char *err, size_t errsz, 
     if ((in.op==IR_BR || in.op==IR_BRCOND || in.op==IR_RET || in.op==IR_STORE) && in.dst!=-1) {
         free(in.callee); free(in.args); return fail(err,errsz,line,"terminator/store cannot define a register");
     }
-    if ((in.op!=IR_BR && in.op!=IR_BRCOND && in.op!=IR_RET && in.op!=IR_STORE) && in.dst<0) {
+    if ((in.op!=IR_BR && in.op!=IR_BRCOND && in.op!=IR_RET && in.op!=IR_STORE && in.op!=IR_CALL) && in.dst<0) {
         free(in.callee); free(in.args); return fail(err,errsz,line,"value instruction requires a destination");
     }
     ir_block_append(blk,in); return 0;
