@@ -29,7 +29,7 @@ def assess_trust(manifest: dict, root: str | Path = ".") -> dict:
     failures = []
     if not isinstance(owner, str) or not owner.strip() or owner == "UNASSIGNED":
         failures.append("named_owner_missing")
-    if not isinstance(prompt, str) or not re.search(r"@\\d+\\.\\d+\\.\\d+$", prompt):
+    if not isinstance(prompt, str) or not re.search(r"@\d+\.\d+\.\d+$", prompt):
         failures.append("versioned_prompt_missing")
     if not isinstance(suite, str) or not suite.strip() or not (root / suite).is_file():
         failures.append("runnable_eval_suite_missing")
