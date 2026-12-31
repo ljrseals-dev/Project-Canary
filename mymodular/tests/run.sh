@@ -21,6 +21,19 @@ else
   echo "FAIL textual IR frontend (O0 rc=$ir0, O1 rc=$ir1)"
   echo "$out0"; echo "$out1"; fail=1
 fi
+expect_output() {
+  file=$1; expected=$2
+  for opt in -O0 -O1; do
+    rc=0; output=$("$bin" "$opt" --verify-each "$file" 2>&1) || rc=$?
+    if [ "$rc" != 0 ] || [ "$output" != "$expected" ]; then
+      echo "FAIL output: $file ($opt rc=$rc)"
+      echo "$output"; fail=1
+    fi
+  done
+  if [ "$fail" = 0 ]; then echo "ok   output: $file"; fi
+}
+expect_output tests/logical.myc "$(printf '42\n5\n7')"
+expect_output tests/for_clauses.myc "4"
 expect_runtime_failure() {
   file=$1; needle=$2; rc=0
   output=$("$bin" -O1 "$file" 2>&1) || rc=$?
