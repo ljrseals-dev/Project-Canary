@@ -49,6 +49,9 @@ int ir_verify_module(ir_module_t *m, char *err, size_t errsz) {
                         return bad(err,errsz,fn->name,b,i,"print expects exactly one argument");
                     if (callee && callee->nparams!=in->nargs)
                         return bad(err,errsz,fn->name,b,i,"call argument count mismatch");
+                } else if (in->op==IR_CONST) {
+                    if (in->a.kind!=VAL_IMM)
+                        return bad(err,errsz,fn->name,b,i,"constant instruction requires an immediate");
                 } else if (in->op==IR_ALLOC) {
                     if (in->a.kind!=VAL_IMM || in->a.v<=0)
                         return bad(err,errsz,fn->name,b,i,"allocation size must be a positive constant");
