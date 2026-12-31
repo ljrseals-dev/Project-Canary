@@ -75,11 +75,12 @@ static int exec_func(ir_func_t *fn, int32_t *args, int nargs) {
                 ir_func_t *callee = NULL;
                 extern ir_module_t *g_module;
                 callee = ir_module_find(g_module, in->callee);
-                if (!callee) { fprintf(stderr, "interp: unknown function %s\n", in->callee); exit(1); }
+                if (!callee) { runtime_error("call to unknown function"); return 0; }
                 int32_t argv[16] = {0};
                 for (int k = 0; k < in->nargs && k < 16; k++) argv[k] = ev(in->args[k]);
                 int32_t saved[256]; memcpy(saved, g_regs, sizeof g_regs);
-                if (++g_depth > MAX_CALL_DEPTH) { fprintf(stderr, "interp: call depth limit %d reached\n", MAX_CALL_DEPTH); exit(1); }
+                if (g_depth >= MAX_CALL_DEPTH) { runtime_error("call depth limit reached"); return 0; }
+                ++g_depth;
                 int ok = exec_func(callee, argv, in->nargs);
                 g_depth--;
                 memcpy(g_regs, saved, sizeof g_regs);
