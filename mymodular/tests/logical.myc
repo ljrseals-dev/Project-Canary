@@ -1,6 +1,10 @@
+int side(int value) {
+    print(value);
+    return 1;
+}
 int main(void) {
-    if (0 && print(99)) print(1);
-    if (1 || print(88)) print(42);
+    if (0 && side(99)) print(1);
+    if (1 || side(88)) print(42);
     if (!0) print(5);
     if (!1) print(6);
     if (~0 == -1) print(7);
