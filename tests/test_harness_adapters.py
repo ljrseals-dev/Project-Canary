@@ -48,6 +48,12 @@ class HarnessAdapterTests(unittest.TestCase):
         d=AuthorizationAdapter().authorize(request(trust_manifest=None))
         self.assertEqual((d["decision"],d["reason"]),("GATED","trust_evidence_missing"))
 
+    def test_verification_record_revision_must_match_target(self):
+        manifest=trust_manifest()
+        manifest["eval_record"]["source_revision"]="c"*40
+        d=AuthorizationAdapter().authorize(request(trust_manifest=manifest))
+        self.assertEqual(d["reason"],"verification_record_revision_mismatch")
+
     def test_wrong_target_and_revision_denied_before_mutation(self):
         called=[]
         d=AuthorizationAdapter().perform_if_allowed(request(target_repository="other/repo"),
@@ -71,7 +77,7 @@ class HarnessAdapterTests(unittest.TestCase):
             "action":"write","target":REPO+"@"+REV+":file","artifact_sha256":DIGEST,
             "expires_at":9999,"approver":"human","single_use":True,"signature":"bad"}
         adapter=AuthorizationAdapter(signature_verifier=lambda a:False)
-        d=adapter.authorize(request(operation="write",approval=approval),now=1)
+        d=adapter.authorize(request(operation="write",resource="file",approval=approval),now=1)
         self.assertEqual(d["reason"],"approval_signature_invalid")
 
     def test_expired_approval_denied(self):
