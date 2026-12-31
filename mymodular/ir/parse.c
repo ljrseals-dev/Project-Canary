@@ -48,7 +48,7 @@ static int opcode(const char *s, ir_opcode_t *op) {
     for (size_t i=0;i<sizeof map/sizeof map[0];i++) if (!strcmp(s,map[i].name)) { *op=map[i].op; return 0; }
     return -1;
 }
-static int parse_instruction(char *p, ir_block_t *blk, char *err, size_t errsz, int line) {
+static int parse_instruction(char *p, ir_func_t *fn, ir_block_t *blk, char *err, size_t errsz, int line) {
     ir_instr_t in; memset(&in,0,sizeof in); in.dst=-1; in.target[0]=in.target[1]=-1;
     p=skip_ws(p);
     if (*p=='%') {
@@ -97,6 +97,10 @@ static int parse_instruction(char *p, ir_block_t *blk, char *err, size_t errsz, 
     if ((in.op!=IR_BR && in.op!=IR_BRCOND && in.op!=IR_RET && in.op!=IR_STORE && in.op!=IR_CALL) && in.dst<0) {
         free(in.callee); free(in.args); return fail(err,errsz,line,"value instruction requires a destination");
     }
+    if (in.dst >= 0) {
+        if (in.dst == INT_MAX) { free(in.callee); free(in.args); return fail(err,errsz,line,"destination register is too large"); }
+        if (fn->nvregs <= in.dst) fn->nvregs = in.dst + 1;
+    }
     ir_block_append(blk,in); return 0;
 }
 int ir_parse_module(const char *src, ir_module_t *m, char *err, size_t errsz) {
@@ -122,7 +126,7 @@ int ir_parse_module(const char *src, ir_module_t *m, char *err, size_t errsz) {
             ir_func_new_block(fn); blk=fn->blocks[id]; continue;
         }
         if (!blk) { rc=fail(err,errsz,line,"instruction outside a block"); break; }
-        if (parse_instruction(p,blk,err,errsz,line)) { rc=-1; break; }
+        if (parse_instruction(p,fn,blk,err,errsz,line)) { rc=-1; break; }
     }
     if (!rc && fn) rc=fail(err,errsz,line,"unterminated function");
     free(copy); return rc;
