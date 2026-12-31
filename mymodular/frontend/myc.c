@@ -143,7 +143,7 @@ static ir_val_t primary_body(P *p) {
     if (p->tk == T_NUM) { int32_t v = p->num; advance(p); return vimm(v); }
     if (p->tk == T_LP) { advance(p); ir_val_t v = parse_expr(p); expect(p, T_RP, ")"); return v; }
     if (p->tk == T_MINUS) { advance(p); ir_val_t v = parse_primary(p); int r = new_vreg(p); emit(p, (ir_instr_t){.op=IR_NEG,.a=v,.dst=r,.target={-1,-1}}); return vreg(r); }
-    if (p->tk == T_BANG) { advance(p); ir_val_t v = parse_primary(p); int r = new_vreg(p); emit(p, (ir_instr_t){.op=IR_NOT,.a=v,.dst=r,.target={-1,-1}}); return vreg(r); }
+    if (p->tk == T_BANG) { advance(p); ir_val_t v = parse_primary(p); return binop(p, IR_EQ, v, vimm(0)); }
     if (p->tk == T_TILDE) { advance(p); ir_val_t v = parse_primary(p); int r = new_vreg(p); emit(p, (ir_instr_t){.op=IR_NOT,.a=v,.dst=r,.target={-1,-1}}); return vreg(r); }
     if (p->tk == T_ID) {
         char name[64]; strcpy(name, p->text); advance(p);
@@ -240,22 +240,38 @@ static ir_val_t parse_land(P *p) {
     ir_val_t v = parse_binor(p);
     while (p->tk == T_ANDAND) {
         advance(p);
-        int t = new_block(p), f = new_block(p), j = new_block(p), end = new_block(p);
-        (void)t; (void)f;
-        emit(p, ir_mk_brcond(v, t, f));
-        p->cur = t; ir_val_t r = parse_binor(p); emit(p, ir_mk_brcond(r, j, f));
-        p->cur = f; int rv = new_vreg(p); emit(p, ir_mk_const(0)); (void)rv;
-        p->cur = j; int res = new_vreg(p); ir_instr_t c1 = ir_mk_const(1); c1.dst = res; emit(p, c1);
-        emit(p, ir_mk_br(end));
-        p->cur = end;
+        int rhs_b = new_block(p), false_b = new_block(p), end_b = new_block(p);
+        int res = new_vreg(p);
+        emit(p, ir_mk_brcond(v, rhs_b, false_b));
+        p->cur = rhs_b;
+        ir_val_t rhs = parse_binor(p);
+        ir_instr_t set_rhs = ir_mk_mov(rhs); set_rhs.dst = res; emit(p, set_rhs);
+        emit(p, ir_mk_br(end_b));
+        p->cur = false_b;
+        ir_instr_t set_false = ir_mk_const(0); set_false.dst = res; emit(p, set_false);
+        emit(p, ir_mk_br(end_b));
+        p->cur = end_b;
         v = vreg(res);
-        (void)j;
     }
     return v;
 }
 static ir_val_t parse_lor(P *p) {
     ir_val_t v = parse_land(p);
-    while (p->tk == T_OROR) { advance(p); v = binop(p, IR_OR, v, parse_land(p)); }
+    while (p->tk == T_OROR) {
+        advance(p);
+        int true_b = new_block(p), rhs_b = new_block(p), end_b = new_block(p);
+        int res = new_vreg(p);
+        emit(p, ir_mk_brcond(v, true_b, rhs_b));
+        p->cur = true_b;
+        ir_instr_t set_true = ir_mk_const(1); set_true.dst = res; emit(p, set_true);
+        emit(p, ir_mk_br(end_b));
+        p->cur = rhs_b;
+        ir_val_t rhs = parse_land(p);
+        ir_instr_t set_rhs = ir_mk_mov(binop(p, IR_NE, rhs, vimm(0))); set_rhs.dst = res; emit(p, set_rhs);
+        emit(p, ir_mk_br(end_b));
+        p->cur = end_b;
+        v = vreg(res);
+    }
     return v;
 }
 
