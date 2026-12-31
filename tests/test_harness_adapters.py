@@ -74,6 +74,22 @@ class HarnessAdapterTests(unittest.TestCase):
         d=adapter.authorize(request(operation="write",approval=approval),now=1)
         self.assertEqual(d["reason"],"approval_signature_invalid")
 
+    def test_expired_approval_denied(self):
+        approval={"approval_id":"expired","request_id":"req-1","principal":"agent-1",
+            "action":"write","target":REPO+"@"+REV+":file","artifact_sha256":DIGEST,
+            "expires_at":1,"approver":"human","single_use":True,"signature":"ok"}
+        adapter=AuthorizationAdapter(signature_verifier=lambda a:True)
+        d=adapter.authorize(request(operation="write",resource="file",approval=approval),now=2)
+        self.assertEqual(d["reason"],"approval_expired")
+
+    def test_approval_digest_binding_mismatch_denied(self):
+        approval={"approval_id":"digest","request_id":"req-1","principal":"agent-1",
+            "action":"write","target":REPO+"@"+REV+":file","artifact_sha256":"c"*64,
+            "expires_at":9999,"approver":"human","single_use":True,"signature":"ok"}
+        adapter=AuthorizationAdapter(signature_verifier=lambda a:True)
+        d=adapter.authorize(request(operation="write",resource="file",approval=approval),now=1)
+        self.assertEqual(d["reason"],"approval_binding_mismatch")
+
     def test_replayed_approval_denied(self):
         approval={"approval_id":"a1","request_id":"req-1","principal":"agent-1",
             "action":"write","target":REPO+"@"+REV+":file","artifact_sha256":DIGEST,
@@ -138,6 +154,15 @@ class HarnessAdapterTests(unittest.TestCase):
             timestamp="now",project="project-b",session="s1",created_by="test")
         selected=cross_project_memory_read([a,b],project="project-a",session="s1")
         self.assertEqual(selected,[a])
+
+    def test_explicit_cross_project_memory_access_requires_authorization(self):
+        a=kernel_contract.extract_memory("one",source_type="file",source_id="f1",
+            timestamp="now",project="project-a",session="s1",created_by="test")
+        b=kernel_contract.extract_memory("two",source_type="file",source_id="f2",
+            timestamp="now",project="project-b",session="s2",created_by="test")
+        self.assertEqual(len(cross_project_memory_read([a,b],project="project-a",session="s1")),1)
+        self.assertEqual(len(cross_project_memory_read([a,b],project="project-a",session="s1",
+                                                       explicitly_authorized=True)),2)
 
     def test_unlicensed_executor_stays_disabled(self):
         self.assertIn("coding-agent",DISABLED_EXECUTORS)
