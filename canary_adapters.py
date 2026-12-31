@@ -92,6 +92,9 @@ class AuthorizationAdapter:
             return deny("DENY", "trust_revision_mismatch")
         if manifest.get("target_repository") != request.target_repository:
             return deny("DENY", "trust_target_mismatch")
+        eval_record = manifest.get("eval_record")
+        if not isinstance(eval_record, Mapping) or eval_record.get("source_revision") != request.target_revision:
+            return deny("DENY", "verification_record_revision_mismatch")
         trust = kernel_contract.assess_trust(manifest)
         if trust["state"] != "VERIFIED":
             return deny("GATED", "trust_evidence_incomplete")
@@ -260,6 +263,10 @@ def require_canary_before_executor(canary_passed: bool,
 def cross_project_memory_read(records: Iterable[dict], *, project: str,
                               session: str, explicitly_authorized: bool = False) -> list[dict]:
     """Scope memory reads to the exact project/session unless explicit authorization."""
+    scoped = list(records)
     if explicitly_authorized:
-        return kernel_contract.traverse_memory(records, project=project, session=session)
-    return kernel_contract.traverse_memory(records, project=project, session=session)
+        # Explicit authorization is an input from the kernel's authorization
+        # decision, not a property asserted by a memory record. Validate every
+        # record's integrity/provenance before crossing either scope boundary.
+        return kernel_contract.coarsen_memory(scoped)
+    return kernel_contract.traverse_memory(scoped, project=project, session=session)
