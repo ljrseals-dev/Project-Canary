@@ -21,6 +21,7 @@ check() {
 }
 check "Critical harness adapters" "python3 -m unittest discover -s tests -p 'test_harness_adapters.py'"
 check "Reimagined-spoon critic adapter" "python3 -m unittest discover -s tests -p 'test_reimagined_spoon_adapter.py'"
+check "CI evidence parser" "python3 -m unittest tests.test_continuous_verify"
 check "Pinecone mocked adapter contracts" "python3 -m unittest tests.test_pinecone_adapter"
 check "Kernel contracts and memory operators" "python3 -m unittest discover -s tests -p 'test_kernel_contract.py'"
 check "Governed request path" "python3 -m unittest tests.test_governed"

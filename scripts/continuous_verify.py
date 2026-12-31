@@ -24,12 +24,22 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 def parse_checks(report: str) -> list[dict]:
+    """Parse data rows only; Markdown header and separator are not checks."""
     checks = []
     for line in report.splitlines():
-        match = re.match(r"\|\s*(.*?)\s*\|\s*(.*?)\s*\|$", line)
-        if not match or match.group(1) == "Check":
+        stripped = line.strip()
+        if not stripped.startswith("|") or not stripped.endswith("|"):
             continue
-        name, result = match.groups()
+        cells = [cell.strip() for cell in stripped[1:-1].split("|")]
+        if len(cells) < 2:
+            continue
+        if cells[0].casefold() == "check":
+            continue
+        if all(re.fullmatch(r":?-{3,}:?", cell) for cell in cells):
+            continue
+        name, result = cells[0], cells[1]
+        if not name or not result:
+            continue
         status = "PASS" if result == "PASS" else (
             "NOT RUN" if result.startswith("NOT RUN") else "FAIL")
         checks.append({"name": name, "status": status, "detail": result})
