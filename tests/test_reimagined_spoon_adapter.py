@@ -128,7 +128,7 @@ class ReimaginedSpoonCriticTests(unittest.TestCase):
             result, expected_request_digest="0" * 64,
             allowed_evidence_ids={"mem-1"}))
         changed = dict(result)
-        changed["disposition"] = "PASS"
+        changed["disposition"] = "REJECT"
         self.assertFalse(verify_critic_result(
             changed, expected_request_digest=result["request_digest"],
             allowed_evidence_ids={"mem-1"}))
