@@ -1,0 +1,6 @@
+func main(0 params) {
+  B0:
+    %0 = const 42
+    call @print(%0)
+    ret 0
+}
