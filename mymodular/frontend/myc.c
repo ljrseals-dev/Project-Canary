@@ -132,6 +132,7 @@ static void emit(P *p, ir_instr_t in) { ir_block_append(p->fn->blocks[p->cur], i
 static int new_block(P *p) { return ir_func_new_block(p->fn); }
 
 static ir_val_t parse_expr(P *p);
+static ir_val_t binop(P *p, ir_opcode_t op, ir_val_t a, ir_val_t b);
 #define MAX_NEST 1000
 static void enter(P *p) { if (++p->depth > MAX_NEST) error(p, "nesting too deep"); }
 
@@ -245,7 +246,7 @@ static ir_val_t parse_land(P *p) {
         emit(p, ir_mk_brcond(v, rhs_b, false_b));
         p->cur = rhs_b;
         ir_val_t rhs = parse_binor(p);
-        ir_instr_t set_rhs = ir_mk_mov(rhs); set_rhs.dst = res; emit(p, set_rhs);
+        ir_instr_t set_rhs = ir_mk_mov(binop(p, IR_NE, rhs, vimm(0))); set_rhs.dst = res; emit(p, set_rhs);
         emit(p, ir_mk_br(end_b));
         p->cur = false_b;
         ir_instr_t set_false = ir_mk_const(0); set_false.dst = res; emit(p, set_false);
