@@ -21,10 +21,11 @@ else
   echo "FAIL textual IR frontend (O0 rc=$ir0, O1 rc=$ir1)"
   echo "$out0"; echo "$out1"; fail=1
 fi
-roundtrip_file=$(mktemp /tmp/mymodular-roundtrip-XXXXXX.ir)
+roundtrip_dir=$(mktemp -d)
+roundtrip_file="$roundtrip_dir/roundtrip.ir"
 "$bin" -O0 --emit-ir tests/hello.myc > "$roundtrip_file"
 roundtrip_rc=0; roundtrip_output=$("$bin" -O1 --verify-each "$roundtrip_file" 2>&1) || roundtrip_rc=$?
-rm -f "$roundtrip_file"
+rm -rf "$roundtrip_dir"
 if [ "$roundtrip_rc" = 0 ] && [ "$roundtrip_output" = "42" ]; then
   echo "ok   emitted IR round-trip"
 else
