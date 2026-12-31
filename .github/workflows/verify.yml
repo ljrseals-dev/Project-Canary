@@ -1,16 +1,47 @@
 name: verify
-on: [push, pull_request, workflow_dispatch]
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "23 6 * * 1"
+concurrency:
+  group: canary-verify-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v5
-      - run: sudo apt-get update && sudo apt-get install -y bubblewrap qemu-system-x86 ovmf mtools openssl
-      # Ubuntu 24.04 blocks unprivileged user namespaces; allow them on this throwaway runner only
-      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - run: REQUIRE_ALL=1 sh verify.sh
-      - if: always()
-        run: cat VERIFY.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install OS test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap qemu-system-x86 ovmf mtools openssl
+      - name: Permit user namespaces on ephemeral runner only
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Run mandatory local verification
+        env:
+          REQUIRE_ALL: "1"
+          CANARY_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: ./scripts/verify.sh
+      - name: Upload verification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: canary-verification-${{ github.run_id }}
+          path: |
+            VERIFY.md
+            artifacts/verification/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Add verification summary
+        if: always()
+        run: |
+          if [ -f artifacts/verification/evidence.md ]; then cat artifacts/verification/evidence.md >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ -f VERIFY.md ]; then cat VERIFY.md >> "$GITHUB_STEP_SUMMARY"; fi
