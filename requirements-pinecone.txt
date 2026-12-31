@@ -1,0 +1,2 @@
+# Optional provider SDK; adapter itself uses dependency injection.
+pinecone>=5.0.0,<8.0.0
