@@ -21,6 +21,8 @@ print("tests passed")
 # bundle path, with the sandbox stubbed
 A.sandbox=lambda c:"exit 0\n42\n"; A.sandbox_command=lambda:["stub"]; A.canary.run=lambda s,b:(True,"stub")
 open(A.LEDGER,"w").close()
+saved=os.path.join(A.DATA,"reproduce"); count=lambda:len(os.listdir(saved)) if os.path.isdir(saved) else 0
+before=count()   # the first approval above may already have saved one run
 r=post("generate",{"goal":"multiply","risk":"reasoning","budget":4096}); r=post("approve",{"sha":r["task"]["sha"]})
-assert not r["error"] and len(os.listdir(os.path.join(A.DATA,"reproduce")))==1
+assert not r["error"] and count()==before+1,(r["error"],before,count())
 print("bundle test passed")
