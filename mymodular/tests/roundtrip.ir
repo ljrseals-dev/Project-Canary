@@ -1,6 +1,8 @@
 func main(0 params) {
   B0:
-    %0 = const 42
-    call @print(%0)
+    %0 = alloc 2
+    store %0[0] = 42
+    %1 = load %0, 0
+    call @print(%1)
     ret 0
 }
