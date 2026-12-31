@@ -405,6 +405,7 @@ static void stmt_body(P *p) {
         p->cur = cond_b;
         ir_val_t c = parse_expr(p); expect(p, T_RP, ")");
         emit(p, ir_mk_brcond(c, body_b, end_b));
+        if (p->nloop == 64) error(p, "loop nesting too deep");
         p->brk[p->nloop] = end_b; p->cont[p->nloop] = cond_b; p->nloop++;
         p->cur = body_b; parse_stmt(p);
         emit(p, ir_mk_br(cond_b));
@@ -414,19 +415,25 @@ static void stmt_body(P *p) {
     }
     if (p->tk == T_FOR) {
         advance(p); expect(p, T_LP, "(");
-        if (p->tk != T_SEMI) { parse_expr(p); } expect(p, T_SEMI, ";");
+        int saved_syms = p->nsyms;
+        if (p->tk == T_INT) parse_decl(p);
+        else { if (p->tk != T_SEMI) (void)parse_expr(p); expect(p, T_SEMI, ";"); }
         int cond_b = new_block(p), body_b = new_block(p), step_b = new_block(p), end_b = new_block(p);
         emit(p, ir_mk_br(cond_b));
         p->cur = cond_b;
         ir_val_t c = (p->tk != T_SEMI) ? parse_expr(p) : vimm(1);
         expect(p, T_SEMI, ";");
         emit(p, ir_mk_brcond(c, body_b, end_b));
+        if (p->nloop == 64) error(p, "loop nesting too deep");
         p->brk[p->nloop] = end_b; p->cont[p->nloop] = step_b; p->nloop++;
         p->cur = body_b; parse_stmt(p);
         emit(p, ir_mk_br(step_b));
-        p->cur = step_b; (void)parse_expr(p); expect(p, T_RP, ")");
+        p->cur = step_b;
+        if (p->tk != T_RP) (void)parse_expr(p);
+        expect(p, T_RP, ")");
         emit(p, ir_mk_br(cond_b));
         p->nloop--;
+        p->nsyms = saved_syms;
         p->cur = end_b;
         return;
     }
@@ -473,6 +480,7 @@ int myc_parse(const char *src, const char *filename, ir_module_t *m, char *err, 
             do {
                 if (p.tk == T_VOID) { advance(&p); break; }
                 if (p.tk != T_INT) error(&p, "expected 'int' parameter");
+                if (np == 16) error(&p, "too many parameters (max 16)");
                 advance(&p);
                 strcpy(pnames[np], p.text);
                 expect(&p, T_ID, "parameter name");
