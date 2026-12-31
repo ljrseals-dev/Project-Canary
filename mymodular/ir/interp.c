@@ -107,7 +107,7 @@ ir_module_t *g_module;
 int ir_run_module(ir_module_t *m, const char *entry) {
     char verify_error[256] = "";
     if (ir_verify_module(m, verify_error, sizeof verify_error)) {
-        fprintf(stderr, "interp: invalid IR: %s\\n", verify_error);
+        fprintf(stderr, "interp: invalid IR: %s\n", verify_error);
         return 1;
     }
     g_module = m;
