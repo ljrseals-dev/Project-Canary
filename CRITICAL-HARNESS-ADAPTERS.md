@@ -56,7 +56,8 @@ to PASS.
 - The signature verifier and approval replay store are injected deployment
   responsibilities. The default in-memory replay set is process-local and is
   not durable across restarts; production use must supply durable atomic
-  single-use storage and a separately trusted signature verifier.
+  single-use storage and a separately trusted signature verifier. Cross-scope
+  memory reads require a separately trusted verifier for a kernel ALLOW decision.
 - The adapter trust manifest calls the existing kernel trust assessor. That
   assessor's current contract checks a nonempty source revision; this adapter
   binds that value to the requested revision but cannot authenticate the
