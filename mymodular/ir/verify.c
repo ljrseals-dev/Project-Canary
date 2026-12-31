@@ -20,6 +20,10 @@ int ir_verify_module(ir_module_t *m, char *err, size_t errsz) {
         for (int b=0;b<fn->nblocks;b++) {
             ir_block_t *blk=fn->blocks[b];
             if (!blk) return set_err(err,errsz,"%s: null block %d",fn->name,b);
+            if (blk->n==0) return bad(err,errsz,fn->name,b,0,"empty basic block");
+            ir_opcode_t tail=blk->ins[blk->n-1].op;
+            if (tail!=IR_BR && tail!=IR_BRCOND && tail!=IR_RET)
+                return bad(err,errsz,fn->name,b,blk->n-1,"basic block has no terminator");
             for (int i=0;i<blk->n;i++) {
                 ir_instr_t *in=&blk->ins[i];
                 if (in->op<IR_CONST || in->op>IR_ALLOC)
