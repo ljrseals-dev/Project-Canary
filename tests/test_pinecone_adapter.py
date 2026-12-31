@@ -93,6 +93,7 @@ class PineconeAdapterTests(unittest.TestCase):
         self.assertEqual(self.index.query_calls, before)
     def test_denied_soft_delete_does_not_fetch_or_update(self):
         vid = self.remember()
+        self.index.fetch_calls = 0  # remember() reads once to block resurrection
         self.allowed = False
         with self.assertRaises(PermissionError):
             self.adapter.soft_delete(vid, project="project-a", session="session-a", principal="agent")
@@ -105,9 +106,15 @@ class PineconeAdapterTests(unittest.TestCase):
             self.adapter.recall("q", project="", session="s", principal="agent")
     def test_provider_exception_does_not_fall_back_or_change_local_store(self):
         class BrokenIndex:
+            def fetch(self, **kwargs): return {}
             def upsert(self, **kwargs): raise TimeoutError("offline")
         broken = PineconeMemoryAdapter(index=BrokenIndex(), embed=lambda text: [0.1, 0.2, 0.3],
             authorize=lambda request: {"allowed": True}, index_name="canary-test", dimension=3)
         with self.assertRaises(TimeoutError):
             broken.remember("remote-only", project="p", session="s", principal="a",
                 source_type="test", source_id="id", timestamp="now")
+    def test_deleted_memory_cannot_be_rewritten(self):
+        vid = self.remember()
+        self.adapter.soft_delete(vid, project="project-a", session="session-a", principal="agent")
+        with self.assertRaises(PermissionError):
+            self.remember()

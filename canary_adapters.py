@@ -282,7 +282,11 @@ def cross_project_memory_read(records: Iterable[dict], *, project: str,
             authorized = authorization.get("decision") == "ALLOW" and authorization_verifier(authorization) is True
         except Exception:
             authorized = False
+    selected = kernel_contract.traverse_memory(scoped, project=project, session=session)
     if authorized:
-        # Validate integrity/provenance before crossing either scope boundary.
-        return kernel_contract.coarsen_memory(scoped)
-    return kernel_contract.traverse_memory(scoped, project=project, session=session)
+        # An ALLOW unlocks only the scopes it names, never every record.
+        for scope in authorization.get("granted_scopes", []):
+            if scope != {"project": project, "session": session}:
+                selected += kernel_contract.traverse_memory(
+                    scoped, project=scope["project"], session=scope["session"])
+    return selected

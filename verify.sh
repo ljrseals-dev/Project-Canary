@@ -22,6 +22,7 @@ check() {
 check "Critical harness adapters" "python3 -m unittest discover -s tests -p 'test_harness_adapters.py'"
 check "Pinecone mocked adapter contracts" "python3 -m unittest tests.test_pinecone_adapter"
 check "Kernel contracts and memory operators" "python3 -m unittest discover -s tests -p 'test_kernel_contract.py'"
+check "Governed request path" "python3 -m unittest tests.test_governed"
 check "Desktop (fake model)" "python3 test.py"
 check "Canary logic" "python3 test_canary.py"
 check "Data store" "python3 test_data.py"
