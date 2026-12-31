@@ -9,6 +9,12 @@ static int32_t g_regs[256];
 static int g_return_value;
 static int g_depth;
 #define MAX_CALL_DEPTH 1000
+static int g_failed;
+
+static void runtime_error(const char *message) {
+    fprintf(stderr, "interp: %s\\n", message);
+    g_failed = 1;
+}
 
 static int32_t ev(ir_val_t v) { return v.kind == VAL_REG ? g_regs[v.v & 255] : v.v; }
 
@@ -31,11 +37,28 @@ static int exec_func(ir_func_t *fn, int32_t *args, int nargs) {
             case IR_ADD: case IR_SUB: case IR_MUL: case IR_DIV: case IR_MOD:
             case IR_AND: case IR_OR: case IR_XOR: case IR_SHL: case IR_SHR:
             case IR_LT: case IR_GT: case IR_LE: case IR_GE: case IR_EQ: case IR_NE:
-                if (ir_eval_binop(in->op, ev(in->a), ev(in->b), &r)) g_regs[in->dst & 255] = r;
+                if (!ir_eval_binop(in->op, ev(in->a), ev(in->b), &r)) {
+                    runtime_error("invalid arithmetic operation (division or modulo by zero)");
+                    return 0;
+                }
+                g_regs[in->dst] = r;
                 break;
-            case IR_ALLOC: g_regs[in->dst & 255] = next_heap; next_heap += in->a.v; break;
-            case IR_LOAD: g_regs[in->dst & 255] = mem[(ev(in->a) + ev(in->b)) & (HEAP_WORDS - 1)]; break;
-            case IR_STORE: mem[(ev(in->a) + ev(in->b)) & (HEAP_WORDS - 1)] = ev(in->c); break;
+            case IR_ALLOC:
+                if (in->a.v <= 0 || in->a.v > HEAP_WORDS - next_heap) {
+                    runtime_error("out of interpreter memory");
+                    return 0;
+                }
+                g_regs[in->dst] = next_heap; next_heap += in->a.v; break;
+            case IR_LOAD: {
+                int64_t addr = (int64_t)ev(in->a) + (int64_t)ev(in->b);
+                if (addr < 0 || addr >= HEAP_WORDS) { runtime_error("array read out of bounds"); return 0; }
+                g_regs[in->dst] = mem[addr]; break;
+            }
+            case IR_STORE: {
+                int64_t addr = (int64_t)ev(in->a) + (int64_t)ev(in->b);
+                if (addr < 0 || addr >= HEAP_WORDS) { runtime_error("array write out of bounds"); return 0; }
+                mem[addr] = ev(in->c); break;
+            }
             case IR_BR: next_b = in->target[0]; goto next_block;
             case IR_BRCOND: next_b = ev(in->a) ? in->target[0] : in->target[1]; goto next_block;
             case IR_RET: g_return_value = ev(in->a); return 1;
@@ -74,12 +97,14 @@ ir_module_t *g_module;
 int ir_run_module(ir_module_t *m, const char *entry) {
     g_module = m;
     g_depth = 0;
+    g_failed = 0;
     for (int f = 0; f < m->nfuncs; f++) /* more registers would silently alias */
         if (m->funcs[f]->nvregs > 256) { fprintf(stderr, "interp: %s needs more than 256 registers\n", m->funcs[f]->name); return 1; }
     next_heap = 0;
     ir_func_t *fn = ir_module_find(m, entry);
     if (!fn) { fprintf(stderr, "no entry function '%s'\n", entry); return 1; }
     int32_t args[16] = {0};
-    exec_func(fn, args, fn->nparams);
+    if (fn->nparams != 0) { fprintf(stderr, "interp: entry function must take no arguments\\n"); return 1; }
+    if (!exec_func(fn, args, fn->nparams) || g_failed) return 1;
     return g_return_value;
 }
