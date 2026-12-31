@@ -67,6 +67,17 @@ class PineconeMemoryAdapter:
         if not isinstance(decision, dict) or decision.get("allowed") is not True:
             raise PermissionError("kernel denied Pinecone memory access")
 
+    def _metadata(self, vector_id: str, namespace: str):
+        fetched = self._index.fetch(ids=[vector_id], namespace=namespace)
+        vectors = getattr(fetched, "vectors", None)
+        if vectors is None and isinstance(fetched, dict):
+            vectors = fetched.get("vectors", {})
+        item = (vectors or {}).get(vector_id)
+        metadata = getattr(item, "metadata", None)
+        if metadata is None and isinstance(item, dict):
+            metadata = item.get("metadata")
+        return metadata
+
     def remember(self, text: str, *, project: str, session: str, principal: str,
                  source_type: str, source_id: str, timestamp: str,
                  role: str = "assistant", trust_level: str = "A") -> str:
@@ -82,6 +93,10 @@ class PineconeMemoryAdapter:
         vector_id = _sha(json.dumps(
             [project, session, source_type, source_id, role, _sha(clean)],
             separators=(",", ":"), ensure_ascii=False))
+        # A soft-deleted vector must not come back through an idempotent re-write.
+        old = self._metadata(vector_id, namespace)
+        if old is not None and old.get("deleted") is not False:
+            raise PermissionError("memory was deleted; re-write refused")
         values = list(self._embed(clean))
         if len(values) != self.dimension:
             raise ValueError("embedding dimension does not match index")
@@ -152,14 +167,7 @@ class PineconeMemoryAdapter:
         namespace, scope = self._scope(project, session)
         self._gate(action="memory_write", principal=principal, project=project,
                    session=session, resource="vector:soft_delete")
-        fetched = self._index.fetch(ids=[vector_id], namespace=namespace)
-        vectors = getattr(fetched, "vectors", None)
-        if vectors is None and isinstance(fetched, dict):
-            vectors = fetched.get("vectors", {})
-        item = (vectors or {}).get(vector_id)
-        metadata = getattr(item, "metadata", None)
-        if metadata is None and isinstance(item, dict):
-            metadata = item.get("metadata", {})
+        metadata = self._metadata(vector_id, namespace)
         if not isinstance(metadata, dict) or any(metadata.get(k) != v for k, v in scope.items()):
             raise PermissionError("vector is not present in requested scope")
         self._index.update(id=vector_id, namespace=namespace,

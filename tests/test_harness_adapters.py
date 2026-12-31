@@ -172,8 +172,11 @@ class HarnessAdapterTests(unittest.TestCase):
             timestamp="now",project="project-b",session="s2",created_by="test")
         self.assertEqual(len(cross_project_memory_read([a,b],project="project-a",session="s1")),1)
         self.assertEqual(len(cross_project_memory_read([a,b],project="project-a",session="s1",
-                                                       authorization={"decision":"ALLOW"},
+                                                       authorization={"decision":"ALLOW","granted_scopes":[{"project":"project-b","session":"s2"}]},
                                                        authorization_verifier=lambda d:True)),2)
+        self.assertEqual(len(cross_project_memory_read([a,b],project="project-a",session="s1",
+                                                       authorization={"decision":"ALLOW"},
+                                                       authorization_verifier=lambda d:True)),1)
         self.assertEqual(len(cross_project_memory_read([a,b],project="project-a",session="s1",
                                                        authorization={"decision":"ALLOW"},
                                                        authorization_verifier=lambda d:False)),1)
