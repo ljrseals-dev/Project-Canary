@@ -4,6 +4,7 @@
 
 #define HEAP_WORDS 65536
 static int32_t mem[HEAP_WORDS];
+static int32_t allocation_size[HEAP_WORDS];
 static int32_t next_heap;
 static int32_t g_regs[256];
 static int g_return_value;
@@ -48,16 +49,22 @@ static int exec_func(ir_func_t *fn, int32_t *args, int nargs) {
                     runtime_error("out of interpreter memory");
                     return 0;
                 }
-                g_regs[in->dst] = next_heap; next_heap += in->a.v; break;
+                g_regs[in->dst] = next_heap; allocation_size[next_heap] = in->a.v; next_heap += in->a.v; break;
             case IR_LOAD: {
-                int64_t addr = (int64_t)ev(in->a) + (int64_t)ev(in->b);
-                if (addr < 0 || addr >= HEAP_WORDS) { runtime_error("array read out of bounds"); return 0; }
-                g_regs[in->dst] = mem[addr]; break;
+                int32_t base = ev(in->a), offset = ev(in->b);
+                if (base < 0 || base >= HEAP_WORDS || allocation_size[base] <= 0 ||
+                    offset < 0 || offset >= allocation_size[base]) {
+                    runtime_error("array read out of bounds"); return 0;
+                }
+                g_regs[in->dst] = mem[(int64_t)base + offset]; break;
             }
             case IR_STORE: {
-                int64_t addr = (int64_t)ev(in->a) + (int64_t)ev(in->b);
-                if (addr < 0 || addr >= HEAP_WORDS) { runtime_error("array write out of bounds"); return 0; }
-                mem[addr] = ev(in->c); break;
+                int32_t base = ev(in->a), offset = ev(in->b);
+                if (base < 0 || base >= HEAP_WORDS || allocation_size[base] <= 0 ||
+                    offset < 0 || offset >= allocation_size[base]) {
+                    runtime_error("array write out of bounds"); return 0;
+                }
+                mem[(int64_t)base + offset] = ev(in->c); break;
             }
             case IR_BR: next_b = in->target[0]; goto next_block;
             case IR_BRCOND: next_b = ev(in->a) ? in->target[0] : in->target[1]; goto next_block;
@@ -103,6 +110,7 @@ int ir_run_module(ir_module_t *m, const char *entry) {
         if (m->funcs[f]->nvregs > 256) { fprintf(stderr, "interp: %s needs more than 256 registers\n", m->funcs[f]->name); return 1; }
     next_heap = 0;
     memset(mem, 0, sizeof mem);
+    memset(allocation_size, 0, sizeof allocation_size);
     ir_func_t *fn = ir_module_find(m, entry);
     if (!fn) { fprintf(stderr, "no entry function '%s'\n", entry); return 1; }
     int32_t args[16] = {0};
