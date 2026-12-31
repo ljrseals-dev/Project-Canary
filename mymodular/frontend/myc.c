@@ -398,10 +398,10 @@ static void stmt_body(P *p) {
         ir_val_t c = parse_expr(p); expect(p, T_RP, ")");
         int then_b = new_block(p), else_b = new_block(p), end_b = new_block(p);
         emit(p, ir_mk_brcond(c, then_b, else_b));
-        p->cur = then_b; parse_stmt(p); emit(p, ir_mk_br(end_b));
+        p->cur = then_b; parse_stmt(p); emit_fallthrough(p, end_b);
         p->cur = else_b;
         if (accept(p, T_ELSE)) parse_stmt(p);
-        emit(p, ir_mk_br(end_b));
+        emit_fallthrough(p, end_b);
         p->cur = end_b;
         return;
     }
