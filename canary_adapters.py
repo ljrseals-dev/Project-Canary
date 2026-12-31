@@ -261,12 +261,18 @@ def require_canary_before_executor(canary_passed: bool,
                    {"result_sha256": canonical_digest(repr(result))})
 
 def cross_project_memory_read(records: Iterable[dict], *, project: str,
-                              session: str, explicitly_authorized: bool = False) -> list[dict]:
-    """Scope memory reads to the exact project/session unless explicit authorization."""
+                              session: str,
+                              authorization: Mapping[str, Any] | None = None,
+                              authorization_verifier: Callable[[Mapping[str, Any]], bool] | None = None) -> list[dict]:
+    """Scope reads exactly unless a separately trusted kernel-decision verifier approves."""
     scoped = list(records)
-    if explicitly_authorized:
-        # Explicit authorization is an input from the kernel's authorization
-        # decision, not a property asserted by a memory record. Validate every
-        # record's integrity/provenance before crossing either scope boundary.
+    authorized = False
+    if isinstance(authorization, Mapping) and authorization_verifier is not None:
+        try:
+            authorized = authorization.get("decision") == "ALLOW" and authorization_verifier(authorization) is True
+        except Exception:
+            authorized = False
+    if authorized:
+        # Validate integrity/provenance before crossing either scope boundary.
         return kernel_contract.coarsen_memory(scoped)
     return kernel_contract.traverse_memory(scoped, project=project, session=session)
