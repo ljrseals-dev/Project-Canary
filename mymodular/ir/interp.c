@@ -76,7 +76,7 @@ static int exec_func(ir_func_t *fn, int32_t *args, int nargs) {
                 int ok = exec_func(callee, argv, in->nargs);
                 g_depth--;
                 memcpy(g_regs, saved, sizeof g_regs);
-                (void)ok;
+                if (!ok || g_failed) return 0;
                 if (in->dst >= 0) g_regs[in->dst & 255] = g_return_value;
                 break;
             }
@@ -87,6 +87,7 @@ static int exec_func(ir_func_t *fn, int32_t *args, int nargs) {
         b = next_b;
         if (next_b < 0) break;
     }
+    if (steps >= 10000000) { runtime_error("instruction step limit exceeded"); return 0; }
     return 1;
 }
 
