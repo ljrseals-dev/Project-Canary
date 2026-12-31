@@ -30,7 +30,8 @@ static int expect_char(char **pp, char c) {
 }
 static int block_id(char **pp, int *id) {
     char *p = skip_ws(*pp), *end;
-    if (*p++ != 'B') return -1;
+    if (*p != 'B') return -1;
+    p++;
     long v = strtol(p, &end, 10);
     if (end == p || v < 0 || v > INT_MAX) return -1;
     *id = (int)v; *pp = end; return 0;
@@ -70,7 +71,8 @@ static int parse_instruction(char *p, ir_block_t *blk, char *err, size_t errsz, 
         if (*p && value(&p,&in.a)) return fail(err,errsz,line,"invalid return value");
         if (!*p) in.a=vnone();
     } else if (in.op==IR_CALL) {
-        if (*p++!='@') return fail(err,errsz,line,"call requires @callee");
+        if (*p!='@') return fail(err,errsz,line,"call requires @callee");
+        p++;
         char name[128]; k=0;
         while ((isalnum((unsigned char)*p)||*p=='_'||*p=='.') && k+1<sizeof name) name[k++]=*p++;
         name[k]=0; if (!k || expect_char(&p,'(')) return fail(err,errsz,line,"invalid call target");
