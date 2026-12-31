@@ -12,5 +12,14 @@ for f in tests/*.myc; do
   if [ "$r0" = "$r1" ] && [ "$o0" = "$o1" ] && ! echo "$o1" | grep -qE 'Sanitizer|runtime error'; then echo "ok   $f"
   else echo "FAIL $f (O0 rc=$r0, O1 rc=$r1)"; echo "$o1" | head -5; fail=1; fi
 done
+# Textual IR must parse, verify, optimize, and execute like source-generated IR.
+ir0=0; out0=$("$bin" -O0 --verify-each tests/roundtrip.ir 2>&1) || ir0=$?
+ir1=0; out1=$("$bin" -O1 --verify-each tests/roundtrip.ir 2>&1) || ir1=$?
+if [ "$ir0" = 0 ] && [ "$ir1" = 0 ] && [ "$out0" = "$out1" ] && [ "$out0" = "42" ]; then
+  echo "ok   textual IR frontend"
+else
+  echo "FAIL textual IR frontend (O0 rc=$ir0, O1 rc=$ir1)"
+  echo "$out0"; echo "$out1"; fail=1
+fi
 . tests/limits.sh
 rm -f "$bin"; exit $fail
