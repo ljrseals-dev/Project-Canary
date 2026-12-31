@@ -6,6 +6,7 @@ printf '# Verification report\n%s on %s\n\n| Check | Result |\n|---|---|\n' "$(d
 check() { name=$1; shift; timeout 600 sh -c "$*" >"$L" 2>&1; rc=$?
   case $rc in 0) s=PASS;; 77) s="NOT RUN: $(tail -1 "$L")"; [ "${REQUIRE_ALL:-0}" = 1 ] && fail=1;; *) s=FAIL; fail=1; echo "--- $name"; tail -15 "$L";; esac
   echo "| $name | $s |" >> "$R"; echo "$name: $s"; }
+check "Critical harness adapters" "python3 -m unittest discover -s tests -p 'test_harness_adapters.py'"
 check "Kernel contracts and memory operators" "python3 -m unittest discover -s tests -p 'test_kernel_contract.py'"
 check "Desktop (fake model)" "python3 test.py"
 check "Canary logic" "python3 test_canary.py"
