@@ -21,6 +21,16 @@ else
   echo "FAIL textual IR frontend (O0 rc=$ir0, O1 rc=$ir1)"
   echo "$out0"; echo "$out1"; fail=1
 fi
+roundtrip_file=$(mktemp /tmp/mymodular-roundtrip-XXXXXX.ir)
+"$bin" -O0 --emit-ir tests/hello.myc > "$roundtrip_file"
+roundtrip_rc=0; roundtrip_output=$("$bin" -O1 --verify-each "$roundtrip_file" 2>&1) || roundtrip_rc=$?
+rm -f "$roundtrip_file"
+if [ "$roundtrip_rc" = 0 ] && [ "$roundtrip_output" = "42" ]; then
+  echo "ok   emitted IR round-trip"
+else
+  echo "FAIL emitted IR round-trip (rc=$roundtrip_rc)"
+  echo "$roundtrip_output"; fail=1
+fi
 expect_output() {
   file=$1; expected=$2
   for opt in -O0 -O1; do
