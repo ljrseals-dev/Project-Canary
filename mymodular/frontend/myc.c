@@ -348,6 +348,13 @@ static ir_val_t expr_body(P *p) {
 
 static void parse_stmt(P *p);
 
+static void emit_fallthrough(P *p, int target) {
+    ir_block_t *b = p->fn->blocks[p->cur];
+    if (b->n == 0) { emit(p, ir_mk_br(target)); return; }
+    ir_opcode_t op = b->ins[b->n - 1].op;
+    if (op != IR_BR && op != IR_BRCOND && op != IR_RET) emit(p, ir_mk_br(target));
+}
+
 static void parse_decl(P *p) {
     advance(p); /* consume 'int' */
     do {
@@ -391,10 +398,10 @@ static void stmt_body(P *p) {
         ir_val_t c = parse_expr(p); expect(p, T_RP, ")");
         int then_b = new_block(p), else_b = new_block(p), end_b = new_block(p);
         emit(p, ir_mk_brcond(c, then_b, else_b));
-        p->cur = then_b; parse_stmt(p); emit(p, ir_mk_br(end_b));
+        p->cur = then_b; parse_stmt(p); emit_fallthrough(p, end_b);
         p->cur = else_b;
         if (accept(p, T_ELSE)) parse_stmt(p);
-        emit(p, ir_mk_br(end_b));
+        emit_fallthrough(p, end_b);
         p->cur = end_b;
         return;
     }
@@ -408,7 +415,7 @@ static void stmt_body(P *p) {
         if (p->nloop == 64) error(p, "loop nesting too deep");
         p->brk[p->nloop] = end_b; p->cont[p->nloop] = cond_b; p->nloop++;
         p->cur = body_b; parse_stmt(p);
-        emit(p, ir_mk_br(cond_b));
+        emit_fallthrough(p, cond_b);
         p->nloop--;
         p->cur = end_b;
         return;
@@ -424,14 +431,15 @@ static void stmt_body(P *p) {
         ir_val_t c = (p->tk != T_SEMI) ? parse_expr(p) : vimm(1);
         expect(p, T_SEMI, ";");
         emit(p, ir_mk_brcond(c, body_b, end_b));
-        if (p->nloop == 64) error(p, "loop nesting too deep");
-        p->brk[p->nloop] = end_b; p->cont[p->nloop] = step_b; p->nloop++;
-        p->cur = body_b; parse_stmt(p);
-        emit(p, ir_mk_br(step_b));
+        /* Consume the step clause before parsing the body; emit it in step_b. */
         p->cur = step_b;
         if (p->tk != T_RP) (void)parse_expr(p);
         expect(p, T_RP, ")");
         emit(p, ir_mk_br(cond_b));
+        if (p->nloop == 64) error(p, "loop nesting too deep");
+        p->brk[p->nloop] = end_b; p->cont[p->nloop] = step_b; p->nloop++;
+        p->cur = body_b; parse_stmt(p);
+        emit_fallthrough(p, step_b);
         p->nloop--;
         p->nsyms = saved_syms;
         p->cur = end_b;
