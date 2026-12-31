@@ -12,7 +12,7 @@ static int g_depth;
 static int g_failed;
 
 static void runtime_error(const char *message) {
-    fprintf(stderr, "interp: %s\\n", message);
+    fprintf(stderr, "interp: %s\n", message);
     g_failed = 1;
 }
 
@@ -102,10 +102,11 @@ int ir_run_module(ir_module_t *m, const char *entry) {
     for (int f = 0; f < m->nfuncs; f++) /* more registers would silently alias */
         if (m->funcs[f]->nvregs > 256) { fprintf(stderr, "interp: %s needs more than 256 registers\n", m->funcs[f]->name); return 1; }
     next_heap = 0;
+    memset(mem, 0, sizeof mem);
     ir_func_t *fn = ir_module_find(m, entry);
     if (!fn) { fprintf(stderr, "no entry function '%s'\n", entry); return 1; }
     int32_t args[16] = {0};
-    if (fn->nparams != 0) { fprintf(stderr, "interp: entry function must take no arguments\\n"); return 1; }
+    if (fn->nparams != 0) { fprintf(stderr, "interp: entry function must take no arguments\n"); return 1; }
     if (!exec_func(fn, args, fn->nparams) || g_failed) return 1;
     return g_return_value;
 }
