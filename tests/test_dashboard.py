@@ -56,3 +56,9 @@ def test_dashboard_escapes_untrusted_values_before_html_insertion():
     assert "$('proposal-code').textContent=t.code||''" in HTML
     assert "$('proposal-note').textContent=t.note||''" in HTML
     assert "innerHTML" in HTML  # dynamic markup is built from escaped values only
+
+
+def test_dashboard_exposes_read_only_catalog_endpoint():
+    assert "fetch('/shortcuts'" in HTML
+    assert "data-refresh-catalog" in HTML
+    assert "if(p==='shortcuts')refreshCatalog()" in HTML
