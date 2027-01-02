@@ -67,3 +67,26 @@ pre-existing `mymodular` `for_clauses.myc` compiler test; the same failure is
 present on the `main` base commit before this integration. No runtime integration,
 signature verification, sandbox strengthening, or security certification is
 claimed.
+
+
+## Local catalog surface
+
+The desktop dashboard exposes a read-only `GET /shortcuts` view. It reads only
+`$AGENTOS_DATA/shortcuts/` (default: `~/.seals-agentos/shortcuts/`) through
+the dedicated `$AGENTOS_DATA/shortcut-venv/` Python environment. Install that
+environment explicitly with:
+
+```sh
+./install-shortcut-catalog.sh
+```
+
+Copy local `.aglnk` files into the catalog directory and refresh the Shortcuts
+view. The listing is capped at 100 entries; each manifest is subject to the
+adapter's 1 MiB bound and no-follow regular-file check. Invalid entries are
+shown as rejected metadata. If the isolated environment is absent, the
+dashboard reports that the catalog runtime is not installed. The endpoint
+never resolves a target, performs network access, expands a workflow, verifies
+a signature, grants capabilities, or executes a shortcut.
+
+This is a local metadata browser, not an importer with trust semantics. Do not
+place sensitive files in the catalog directory.
