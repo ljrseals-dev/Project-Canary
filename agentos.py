@@ -129,9 +129,10 @@ def bundle(canary_message):
 def shortcut_catalog():
     """Read-only metadata listing through the isolated, optional catalog venv."""
     root=os.path.join(DATA,"shortcuts")
-    os.makedirs(root,mode=0o700,exist_ok=True)
-    try: os.chmod(root,0o700)
-    except OSError: pass
+    try: os.mkdir(root,0o700)
+    except FileExistsError: pass
+    if os.path.islink(root) or not os.path.isdir(root):
+        return {"enabled":False,"status":"CATALOG_DIRECTORY_REJECTED","entries":[]}
     py=os.path.join(DATA,"shortcut-venv","bin","python")
     if not os.path.isfile(py):
         return {"enabled":False,"status":"ISOLATED_CATALOG_RUNTIME_NOT_INSTALLED","entries":[]}
