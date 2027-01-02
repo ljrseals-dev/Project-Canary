@@ -1,25 +1,151 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Seals Agent Desktop</title><style>
-:root{--bg:radial-gradient(at 20% 0,#31406e,#0c101c 60%);--card:#ffffff12;--line:#ffffff24;--ink:#eef1f8;--mute:#a8b0c6;--acc:#f0b650;color-scheme:dark}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--bg) fixed;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;padding:24px}
-main{max-width:980px;margin:auto}header{display:flex;justify-content:space-between;color:var(--mute)}h1{font-size:18px;color:var(--ink);margin:0}
-nav{display:flex;gap:22px;flex-wrap:wrap;margin:28px 0}nav button{background:none;border:0;padding:0;display:grid;justify-items:center;gap:8px;width:86px}
-nav b{width:68px;height:68px;border-radius:18px;display:grid;place-items:center;font-size:24px;color:#0c101c;background:linear-gradient(145deg,#ffe1a6,var(--acc));box-shadow:0 10px 24px #0008}
-nav [aria-pressed=true] b{outline:3px solid var(--ink)}section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;backdrop-filter:blur(18px)}
-button,input,select,textarea{font:inherit;color:var(--ink);border-radius:9px}button{cursor:pointer;border:1px solid var(--line);background:var(--card);padding:8px 16px}
-input,select,textarea{width:100%;background:#0006;border:1px solid var(--line);padding:9px;margin:4px 0 12px}option{color:#000}
-pre{background:#0008;border-radius:10px;padding:14px;white-space:pre-wrap;word-break:break-word;font-size:13px}:focus-visible{outline:2px solid var(--acc)}
-</style></head><body><main><header><h1>Seals Agent Desktop</h1><span id="status"></span></header><nav id="nav"></nav><section id="view" aria-live="polite"></section></main><script>
-const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let S={task:{},facts:[],ledger:[]},cur='L',busy=false,form={goal:'',risk:'reasoning',budget:4096};
-const apps={L:['Brain-L',()=>`<label>Goal<textarea id="goal" rows="3">${esc(form.goal)}</textarea></label><label>Risk<select id="risk">${['reasoning','security','policy','cross_repo_refactor'].map(r=>`<option ${r===form.risk?'selected':''}>${r}</option>`).join('')}</select></label><label>Token budget<input id="budget" type="number" value="${form.budget}"></label><button data-a="generate">Ask local model</button>`],
-C:['Brain-C',()=>S.task.code?`<p>${esc(S.task.goal)} · gear ${S.task.gear} · ${S.task.state}</p><pre>${esc(S.task.code)}</pre><pre>${esc(S.task.note)}</pre>${S.task.state==='pending'?'<button data-a="approve">Approve and run</button> <button data-a="reject">Reject</button>':''}`:'<p>Nothing to review. Ask Brain-L first.</p>'],
-M:['Memory',()=>`<label>New fact<input id="text"></label><button data-a="fact">Add as candidate</button>${S.facts.map((f,i)=>`<p>${esc(f.text)} · ${f.status} ${f.status==='CANDIDATE'?`<button data-a="promote" data-i="${i}">Approve</button>`:''}</p>`).join('')}`],
-N:['Northstar',()=>`<p>Update marker status (read-only)</p><pre>${esc(S.northstar)}</pre>`],
-G:['Ledger',()=>`<p>${S.ok?'Chain verified.':'Chain broken. Actions are halted.'}</p><pre>${S.ledger.map(r=>esc(r.hash.slice(0,12)+'  '+r.event+'  '+r.detail.slice(0,40))).join('\n')||'No records yet.'}</pre>`]};
-function draw(){$('nav').innerHTML=Object.entries(apps).map(([k,a])=>`<button data-app="${k}" aria-pressed="${k===cur}"><b>${k}</b>${a[0]}</button>`).join('');
-$('status').textContent=busy?'Working…':S.sandbox?'Sandbox ready':'No sandbox: code will not run';$('view').innerHTML=apps[cur][1]()+(S.error?`<p role="alert">${esc(S.error)}</p>`:'')}
-document.onclick=async e=>{const b=e.target.closest('button');if(!b||busy)return;if(b.dataset.app){cur=b.dataset.app;S.error='';return draw()}
-const a=b.dataset.a,d={sha:S.task.sha,i:b.dataset.i,text:$('text')?.value};if(a==='generate'){form={goal:$('goal').value,risk:$('risk').value,budget:+$('budget').value};if(!form.goal.trim())return;Object.assign(d,form)}
-busy=true;draw();try{S=await(await fetch('/'+a,{method:'POST',headers:{'X-AgentOS':'1'},body:JSON.stringify(d)})).json();if(a==='generate'&&!S.error)cur='C'}catch(x){S.error=String(x)}busy=false;draw()};
-fetch('/state').then(r=>r.json()).then(s=>{S=s;draw()});
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>Project Canary · Agentic Shortcut</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#121a2c;--panel2:#172238;--line:#263650;--ink:#edf3ff;--muted:#94a5bf;--blue:#69a9ff;--gold:#f4bd5e;--green:#55d6a0;--red:#ff7e83;--shadow:0 18px 50px #0005}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 60% -20%,#243b66 0,transparent 45%),var(--bg);color:var(--ink);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,sans-serif}
+button,input,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.shell{min-height:100vh;display:grid;grid-template-columns:238px minmax(0,1fr)}
+aside{border-right:1px solid var(--line);background:#0b1324dd;padding:22px 16px;display:flex;flex-direction:column;gap:24px}
+.brand{display:flex;align-items:center;gap:12px;padding:0 8px}.bird{width:38px;height:38px;border-radius:12px;background:linear-gradient(145deg,#ffe3a4,#d99331);display:grid;place-items:center;color:#152033;font-size:21px;box-shadow:0 7px 20px #e6a73a30}
+.brand strong{display:block;font-size:15px;letter-spacing:.02em}.brand small{color:var(--muted);font-size:11px}
+.nav-label{color:#6f829f;text-transform:uppercase;letter-spacing:.12em;font-size:10px;padding:0 12px;margin-bottom:6px}
+nav{display:grid;gap:5px}nav button{border:1px solid transparent;background:transparent;text-align:left;padding:10px 12px;border-radius:10px;color:#b7c5da;display:flex;align-items:center;gap:12px}nav button:hover,nav button[aria-current=page]{background:#1b2a43;border-color:#2b4264;color:#fff}nav .ico{width:20px;text-align:center;color:var(--blue);font-size:16px}
+.side-foot{margin-top:auto;border:1px solid var(--line);background:#111c30;border-radius:12px;padding:13px}.side-foot b{font-size:12px}.side-foot p{font-size:11px;color:var(--muted);margin:5px 0 0}
+main{min-width:0;padding:26px clamp(16px,3vw,42px) 42px;max-width:1600px;width:100%;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:26px}.eyebrow{font-size:11px;color:var(--blue);letter-spacing:.14em;text-transform:uppercase}.top h1{font-size:25px;margin:3px 0 0;letter-spacing:-.03em}.topright{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px}
+.pill{border:1px solid var(--line);background:#142039;padding:6px 10px;border-radius:999px;display:inline-flex;align-items:center;gap:7px}.dot{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block}.dot.warn{background:var(--gold)}.dot.bad{background:var(--red)}
+.page{display:none}.page.active{display:block}.grid{display:grid;gap:16px}.hero-grid{grid-template-columns:minmax(0,1.55fr) minmax(260px,.85fr)}.three{grid-template-columns:repeat(3,minmax(0,1fr))}.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.panel{background:linear-gradient(145deg,#17243aee,#111a2bee);border:1px solid var(--line);border-radius:16px;padding:19px;box-shadow:var(--shadow);min-width:0}.panel h2{font-size:14px;margin:0 0 14px}.muted{color:var(--muted)}.small{font-size:12px}.welcome{padding:25px;min-height:200px;display:flex;flex-direction:column;justify-content:space-between;background:radial-gradient(circle at 90% 20%,#2b5486 0,transparent 42%),linear-gradient(130deg,#1b3151,#121c30)}
+.welcome h2{font-size:24px;max-width:540px;line-height:1.2;margin:9px 0}.welcome p{color:#b7c9e1;max-width:570px;margin:0 0 18px}.actions{display:flex;flex-wrap:wrap;gap:9px}
+.btn{border:1px solid #385273;background:#1b2d49;border-radius:9px;padding:9px 13px}.btn:hover{border-color:var(--blue);background:#213b60}.btn.primary{background:#dca64a;border-color:#f0bd68;color:#162033;font-weight:700}.btn.danger{border-color:#75434b;background:#3a2029}.btn:disabled{opacity:.45;cursor:not-allowed}
+.stat{display:flex;align-items:center;justify-content:space-between;gap:12px}.stat strong{font-size:22px;display:block}.stat span{color:var(--muted);font-size:12px}.stat .symbol{font-size:22px;color:var(--blue);background:#1b3556;border-radius:12px;padding:10px}
+.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.quick button{background:#142039;border:1px solid var(--line);border-radius:12px;padding:14px;text-align:left;min-height:92px}.quick button:hover{border-color:#5489c5;transform:translateY(-1px)}.quick b{display:block;margin:8px 0 2px}.quick span{color:var(--muted);font-size:11px}
+.status-list{display:grid;gap:12px}.status-row{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #263650;padding-bottom:10px}.status-row:last-child{border:0;padding:0}.status-row span{color:var(--muted)}
+label{display:block;color:#c4d0e2;font-size:12px;margin:10px 0 5px}input,select,textarea{width:100%;background:#0b1425;border:1px solid #30425f;border-radius:9px;padding:10px;color:var(--ink);margin:4px 0 10px}textarea{resize:vertical;min-height:90px}input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+pre{background:#08111f;border:1px solid #23334b;border-radius:10px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:440px;overflow:auto;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;color:#d7e4f7}
+.notice{border:1px solid #68512c;background:#2a2418;color:#f5d89e;border-radius:10px;padding:11px 13px;font-size:12px;margin:12px 0}
+.item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.tag{font-size:10px;border:1px solid var(--line);border-radius:999px;padding:3px 8px;color:#b9c8de;white-space:nowrap}.empty{color:var(--muted);padding:18px 0;text-align:center}
+.activity{display:grid;gap:10px}.activity-row{display:grid;grid-template-columns:10px 1fr;gap:10px;align-items:start}.activity-row .pin{width:7px;height:7px;border-radius:50%;background:var(--blue);margin-top:7px}.activity-row b{font-size:12px}.activity-row p{margin:2px 0;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+footer{color:#637590;text-align:center;font-size:10px;margin-top:28px}
+@media(max-width:900px){.shell{grid-template-columns:72px minmax(0,1fr)}aside{padding:18px 9px}.brand{justify-content:center;padding:0}.brand div:last-child,.nav-label,.navtext,.side-foot{display:none}nav button{justify-content:center;padding:12px 5px}main{padding:22px 16px}.hero-grid{grid-template-columns:1fr}}
+@media(max-width:620px){.three,.two{grid-template-columns:1fr}.quick{grid-template-columns:repeat(2,minmax(0,1fr))}.top{align-items:flex-start}.topright .pill:nth-child(2){display:none}.top h1{font-size:21px}.panel{padding:15px}}
+</style></head>
+<body><div class="shell">
+<aside>
+ <div class="brand"><div class="bird" aria-hidden="true">🐤</div><div><strong>PROJECT CANARY</strong><small>Agentic Shortcut</small></div></div>
+ <div><div class="nav-label">Workspace</div><nav id="nav" aria-label="Main navigation"></nav></div>
+ <div class="side-foot"><b><span class="dot"></span> LOCAL-FIRST MODE</b><p>Actions remain on this device. Shortcut catalog entries are untrusted metadata only.</p></div>
+</aside>
+<main>
+ <div class="top"><div><div class="eyebrow">PROJECT CANARY / CONTROL CENTER</div><h1 id="title">Overview</h1></div><div class="topright"><span class="pill"><i class="dot" id="connection-dot"></i><span id="connection">Connecting…</span></span><span class="pill">LOCAL INSTANCE</span></div></div>
+ <section class="page active" id="page-home">
+  <div class="grid hero-grid">
+   <div class="panel welcome"><div><div class="eyebrow">SECURE AGENT WORKSPACE</div><h2>Turn an idea into a reviewed action.</h2><p>Generate locally, inspect the complete proposal, approve explicitly, and retain a reproducibility record.</p></div><div class="actions"><button class="btn primary" data-go="agents">＋ Create agent task</button><button class="btn" data-go="shortcuts">Browse shortcuts</button></div></div>
+   <div class="panel"><h2>System status</h2><div class="status-list" id="system-status"></div></div>
+  </div>
+  <div class="grid three" style="margin-top:16px">
+   <div class="panel stat"><div><strong id="task-state">—</strong><span>Current task</span></div><div class="symbol">⌘</div></div>
+   <div class="panel stat"><div><strong id="ledger-state">—</strong><span>Audit ledger</span></div><div class="symbol">▤</div></div>
+   <div class="panel stat"><div><strong id="sandbox-state">—</strong><span>Sandbox availability</span></div><div class="symbol">⬡</div></div>
+  </div>
+  <div class="grid two" style="margin-top:16px">
+   <div class="panel"><h2>Quick shortcuts</h2><div class="quick">
+    <button data-go="agents"><div>✧</div><b>Run AI agent</b><span>Submit a goal to the local model</span></button>
+    <button data-go="review"><div>◫</div><b>Review proposal</b><span>Inspect code and approval state</span></button>
+    <button data-go="security"><div>⬡</div><b>Security status</b><span>View sandbox and ledger gates</span></button>
+    <button data-go="shortcuts"><div>⌘</div><b>Shortcut catalog</b><span>Browse metadata-only entries</span></button>
+    <button data-go="audit"><div>▤</div><b>Audit activity</b><span>Inspect recent ledger records</span></button>
+    <button data-go="memory"><div>◉</div><b>Manage memory</b><span>Review candidate and approved facts</span></button>
+   </div></div>
+   <div class="panel"><h2>Recent activity</h2><div class="activity" id="recent-activity"><div class="empty">Waiting for local status…</div></div></div>
+  </div>
+ </section>
+ <section class="page" id="page-agents">
+  <div class="grid two">
+   <div class="panel"><h2>New agent task</h2><p class="muted small">The local model proposes code. It does not execute it automatically.</p>
+    <label for="goal">What should the agent do?</label><textarea id="goal" placeholder="Describe a task for your local agent…"></textarea>
+    <label for="risk">Task profile</label><select id="risk"><option value="reasoning">Reasoning</option><option value="security">Security-sensitive</option><option value="policy">Policy-sensitive</option><option value="cross_repo_refactor">Cross-repository refactor</option></select>
+    <label for="budget">Token budget</label><input id="budget" type="number" min="1" max="8192" value="4096">
+    <button class="btn primary" data-action="generate">Generate proposal</button>
+    <div class="notice">Generated output is untrusted until reviewed. Generation does not grant capabilities or approval.</div>
+   </div>
+   <div class="panel"><h2>Agent runtime</h2><div class="status-list" id="agent-runtime"></div><p class="muted small" style="margin-top:16px">Model endpoint is configured locally by the operator. This dashboard does not expose credentials or model configuration.</p></div>
+  </div>
+ </section>
+ <section class="page" id="page-review">
+  <div class="panel"><div class="item"><div><h2 style="margin:0">Proposal review</h2><div class="muted small" id="proposal-meta">No proposal loaded</div></div><span class="tag" id="proposal-state">EMPTY</span></div>
+   <div id="proposal-empty" class="empty">Generate a task to create a proposal for review.</div>
+   <div id="proposal-body" hidden><h3 style="font-size:12px;color:var(--muted)">GENERATED CODE</h3><pre id="proposal-code"></pre><h3 style="font-size:12px;color:var(--muted)">GATE / EXECUTION RESULT</h3><pre id="proposal-note"></pre>
+    <div class="notice">Approval is enabled only for a pending proposal and remains subject to the existing canary probe and sandbox gate.</div>
+    <div class="actions"><button class="btn primary" id="approve" data-action="approve">Approve and run</button><button class="btn danger" id="reject" data-action="reject">Reject proposal</button></div>
+   </div>
+  </div>
+ </section>
+ <section class="page" id="page-shortcuts">
+  <div class="panel"><div class="item"><div><h2 style="margin:0">Agentic Shortcut catalog</h2><p class="muted small" style="margin:4px 0">Pinned upstream integration · catalog-only mode</p></div><span class="tag">EXECUTION DISABLED</span></div>
+   <div class="notice">Imported .aglnk entries are untrusted metadata. This integration does not resolve URIs, fetch remote content, expand workflows, grant capabilities, make signature trust decisions, or execute targets.</div>
+   <div class="item"><div><b id="catalog-status">Catalog runtime not checked</b><div class="muted small">Local files only · maximum 100 entries</div></div><button class="btn" data-refresh-catalog>Refresh catalog</button></div><div id="catalog-list"><div class="empty">Open this view to inspect the local catalog.</div></div><div class="grid two"><div><h3 style="font-size:13px">Available catalog operations</h3><p class="muted small">The adapter can safely inspect bounded manifest files and describe their metadata. The local read-only listing endpoint is available when the isolated parser environment is installed.</p><span class="tag">METADATA INTAKE ONLY</span></div><div><h3 style="font-size:13px">Disabled trust paths</h3><ul class="muted small"><li>Network resolution and redirects</li><li>Workflow expansion</li><li>Capability activation</li><li>Target execution</li><li>Signature trust decisions</li></ul></div></div>
+  </div>
+ </section>
+ <section class="page" id="page-security">
+  <div class="grid two"><div class="panel"><h2>Security controls</h2><div class="status-list" id="security-list"></div></div><div class="panel"><h2>Trust boundaries</h2><ul class="muted"><li>Untrusted model output is data, never authority.</li><li>Human approval is required before execution.</li><li>Canary probes must pass before an approved run.</li><li>Sandbox isolation is a runtime gate, not a security certification.</li><li>Ledger hashes establish integrity linkage, not truth or external anchoring.</li><li>Agentic Shortcut remains metadata-only.</li></ul></div></div>
+  <div class="notice">A status indicator reports only what the local backend exposes. It does not imply kernel-escape resistance or production security certification.</div>
+ </section>
+ <section class="page" id="page-memory">
+  <div class="panel"><h2>Memory and approved facts</h2><p class="muted small">New facts enter as candidates. Promotion is an explicit action.</p><div id="facts"></div><label for="fact-text">Add candidate fact</label><input id="fact-text" maxlength="500" placeholder="A short fact for review"><button class="btn" data-action="fact">Add candidate</button></div>
+ </section>
+ <section class="page" id="page-audit">
+  <div class="panel"><div class="item"><div><h2 style="margin:0">Audit ledger</h2><p class="muted small" style="margin:4px 0">Latest records returned by the local backend</p></div><span class="tag" id="ledger-verdict">CHECKING</span></div><div id="ledger-records"></div></div>
+ </section>
+ <section class="page" id="page-settings">
+  <div class="panel"><h2>System information</h2><p class="muted">This build uses the existing Project Canary local HTTP service and its existing action routes. The dashboard does not add a second execution path.</p><div class="status-list" id="settings-info"></div><div class="notice">Configuration changes, remote shortcut execution, terminal launching, and update operations are intentionally not exposed in this UI build.</div></div>
+ </section>
+ <footer>PROJECT CANARY · LOCAL CONTROL SURFACE · STATUS IS NOT A SECURITY CERTIFICATION</footer>
+</main></div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pages={home:['Overview','⌂'],agents:['Agents','✧'],review:['Review','◫'],shortcuts:['Shortcuts','⌘'],security:['Security','⬡'],memory:['Memory','◉'],audit:['Audit Log','▤'],settings:['Settings','⚙']};
+let S={task:{},facts:[],ledger:[],ok:false,sandbox:false},page='home',busy=false,online=false;
+function go(p){if(!pages[p])return;page=p;document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id==='page-'+p));$('title').textContent=pages[p][0];document.querySelectorAll('[data-nav]').forEach(x=>x.setAttribute('aria-current',x.dataset.nav===p?'page':'false'));draw();if(p==='shortcuts')refreshCatalog()}
+$('nav').innerHTML=Object.entries(pages).map(([k,v])=>'<button data-nav="'+k+'" aria-current="'+(k==='home'?'page':'false')+'"><span class="ico">'+v[1]+'</span><span class="navtext">'+v[0]+'</span></button>').join('');
+function statusRow(name,value,kind='good'){return '<div class="status-row"><span>'+esc(name)+'</span><b><i class="dot '+(kind==='bad'?'bad':kind==='warn'?'warn':'')+'"></i> '+esc(value)+'</b></div>'}
+function draw(){
+ const t=S.task||{},pending=t.state==='pending',has=!!t.code;
+ $('connection').textContent=online?'Backend connected':'Backend unavailable';$('connection-dot').className='dot '+(online?'':'bad');
+ $('task-state').textContent=t.state||'Idle';$('ledger-state').textContent=S.ok?'Valid chain':'Not verified';$('sandbox-state').textContent=S.sandbox?'Available':'Unavailable';
+ $('system-status').innerHTML=statusRow('Project Canary Core',online?'Responding':'Offline',online?'good':'bad')+statusRow('Agentic Shortcut','Metadata only','warn')+statusRow('Sandbox',S.sandbox?'Detected':'Not detected',S.sandbox?'good':'bad')+statusRow('Audit ledger',S.ok?'Hash chain valid':'Invalid / unavailable',S.ok?'good':'bad')+statusRow('Human approval','Required','warn');
+ $('agent-runtime').innerHTML=statusRow('Local API',online?'Connected':'Unavailable',online?'good':'bad')+statusRow('Sandbox executable',S.sandbox?'Detected':'Missing',S.sandbox?'good':'bad')+statusRow('Current proposal',t.state||'None',pending?'warn':'good');
+ $('proposal-meta').textContent=has?(t.goal||'Untitled task')+' · '+(t.gear||'')+' gear · SHA-256 '+(t.sha||'').slice(0,16):'No proposal loaded';
+ $('proposal-state').textContent=(t.state||'EMPTY').toUpperCase();$('proposal-empty').hidden=has;$('proposal-body').hidden=!has;
+ $('proposal-code').textContent=t.code||'';$('proposal-note').textContent=t.note||'';
+ $('approve').disabled=!pending||busy||!S.sandbox;$('reject').disabled=!pending||busy;
+ $('security-list').innerHTML=statusRow('Approval gate','Required','warn')+statusRow('Canary probe',pending?'Runs at approval time':'Not currently running','warn')+statusRow('Sandbox runtime',S.sandbox?'Executable detected':'Not detected',S.sandbox?'good':'bad')+statusRow('Ledger integrity',S.ok?'Valid':'Invalid / unavailable',S.ok?'good':'bad')+statusRow('Shortcut execution','Disabled','warn')+statusRow('Network shortcut resolution','Disabled','warn');
+ $('facts').innerHTML=(S.facts||[]).map((f,i)=>'<div class="item"><div>'+esc(f.text)+'<div class="muted small">'+esc(f.status)+'</div></div>'+(f.status==='CANDIDATE'?'<button class="btn" data-action="promote" data-i="'+i+'">Approve fact</button>':'<span class="tag">APPROVED</span>')+'</div>').join('')||'<div class="empty">No facts recorded.</div>';
+ const records=S.ledger||[];$('ledger-verdict').textContent=S.ok?'CHAIN VALID':'NOT VERIFIED';$('ledger-records').innerHTML=records.slice().reverse().map(r=>'<div class="item"><div><b>'+esc(r.event)+'</b><div class="muted small">'+esc(r.detail)+'</div><div class="muted small">'+esc(r.hash)+'</div></div><span class="tag">'+esc(r.time?new Date(r.time*1000).toLocaleString():'time n/a')+'</span></div>').join('')||'<div class="empty">No ledger records available.</div>';
+ $('recent-activity').innerHTML=records.slice(-5).reverse().map(r=>'<div class="activity-row"><i class="pin"></i><div><b>'+esc(r.event)+'</b><p>'+esc(r.detail)+'</p></div></div>').join('')||'<div class="empty">No recent activity.</div>';
+ $('settings-info').innerHTML=statusRow('Dashboard','Connected to existing local API',online?'good':'bad')+statusRow('Shortcut dependency','Pinned upstream commit','warn')+statusRow('Execution route','Existing approval path only','good')+statusRow('Telemetry','No dashboard telemetry added','good');
+ document.querySelectorAll('[data-action]').forEach(b=>{b.disabled=busy});$('approve').disabled=busy||!pending||!S.sandbox;$('reject').disabled=busy||!pending;
+}
+async function refresh(){if(busy)return;try{const r=await fetch('/state',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);S=await r.json();online=true}catch(e){online=false;S.error=String(e)}draw()}
+async function refreshCatalog(){
+ const box=$('catalog-list'),label=$('catalog-status');
+ if(!box||!label)return;label.textContent='Reading local catalog…';box.innerHTML='<div class="empty">Loading…</div>';
+ try{
+  const r=await fetch('/shortcuts',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);
+  const data=await r.json();label.textContent=data.status||'Unknown catalog status';
+  if(!data.entries||!data.entries.length){box.innerHTML='<div class="empty">'+esc(data.error||'No .aglnk files found in the local catalog directory.')+'</div>';return}
+  box.innerHTML=data.entries.map(x=>'<div class="item"><div><b>'+esc(x.name||x.filename||'Unnamed entry')+'</b><div class="muted small">'+esc(x.filename||'')+' · '+esc(x.kind||'unknown kind')+'</div><div class="muted small">'+esc(x.intake_error||x.target_uri||'No target metadata')+'</div></div><span class="tag">'+esc(x.status||'UNKNOWN')+'</span></div>').join('');
+ }catch(e){label.textContent='Catalog endpoint unavailable';box.innerHTML='<div class="empty">'+esc(String(e))+'</div>'}
+}
+async function action(a,d={}){if(busy)return;busy=true;draw();try{const r=await fetch('/'+a,{method:'POST',headers:{'Content-Type':'application/json','X-AgentOS':'1'},body:JSON.stringify(d)});const next=await r.json();S=next;online=r.ok;if(S.error)alert(S.error);if(a==='generate'&&!S.error)go('review')}catch(e){S.error=String(e);online=false;alert('Local action failed: '+e)}finally{busy=false;draw()}}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.nav){go(b.dataset.nav);return}if(b.hasAttribute('data-refresh-catalog')){refreshCatalog();return}if(b.dataset.go){go(b.dataset.go);return}const a=b.dataset.action;if(!a)return;
+ if(a==='generate'){const goal=$('goal').value.trim(),budget=Math.max(1,Math.min(8192,Number($('budget').value)||4096));if(!goal)return alert('Enter a task first.');action(a,{goal,risk:$('risk').value,budget});}
+ else if(a==='approve'||a==='reject')action(a,{sha:S.task.sha});
+ else if(a==='fact'){const text=$('fact-text').value.trim();if(text)action(a,{text});}
+ else if(a==='promote')action(a,{i:Number(b.dataset.i)});
+});
+refresh();setInterval(refresh,5000);
 </script></body></html>

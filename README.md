@@ -31,3 +31,20 @@ Search matches words, not meaning. Voltron reads only 64 bytes, so it gains noth
 Start a goal with `myc:` to have the model write C-subset code, checked and run by `mymodular/`
 inside the sandbox (Linux only). Build it with `make -C mymodular`. Its `1/0` and bad array indexes
 give no error.
+
+
+## Agentic Shortcut catalog (metadata-only)
+The optional local catalog browser is installed separately so the existing desktop
+installer and system Python remain unchanged:
+
+```sh
+./install-shortcut-catalog.sh
+```
+
+Copy local `.aglnk` files into `~/.seals-agentos/shortcuts/`, then open
+**Shortcuts** in the desktop dashboard. The parser runs from
+`~/.seals-agentos/shortcut-venv/` and only lists bounded, untrusted metadata.
+It does not resolve remote targets, expand workflows, verify signatures, grant
+capabilities, or execute shortcuts. See
+[`docs/AGENTIC_SHORTCUT_INTEGRATION.md`](docs/AGENTIC_SHORTCUT_INTEGRATION.md)
+for the trust boundary and known upstream issues.

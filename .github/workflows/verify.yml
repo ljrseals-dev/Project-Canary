@@ -1,4 +1,5 @@
 name: verify
+# Agentic Shortcut catalog and dashboard regression tests run in the isolated adapter step.
 on:
   pull_request:
   push:
@@ -19,6 +20,12 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Test Agentic Shortcut metadata-only adapter
+        run: |
+          python3 -m venv /tmp/canary-aglnk-venv
+          /tmp/canary-aglnk-venv/bin/python -m pip install "setuptools==75.8.0" "pytest==8.3.5"
+          /tmp/canary-aglnk-venv/bin/python -m pip install --no-build-isolation -r requirements-agentic-shortcut.txt
+          PYTHONPATH="$PWD" /tmp/canary-aglnk-venv/bin/python -m pytest -q tests/test_shortcut_catalog.py tests/test_dashboard.py tests/test_shortcut_endpoint.py
       - name: Install OS test dependencies
         run: |
           sudo apt-get update

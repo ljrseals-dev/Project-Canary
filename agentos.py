@@ -126,6 +126,28 @@ def bundle(canary_message):
     log("bundle",f"{os.path.basename(d)} manifest={hashlib.sha256(text.encode()).hexdigest()}")
     return out
 
+def shortcut_catalog():
+    """Read-only metadata listing through the isolated, optional catalog venv."""
+    root=os.path.join(DATA,"shortcuts")
+    try: os.mkdir(root,0o700)
+    except FileExistsError: pass
+    if os.path.islink(root) or not os.path.isdir(root):
+        return {"enabled":False,"status":"CATALOG_DIRECTORY_REJECTED","entries":[]}
+    py=os.path.join(DATA,"shortcut-venv","bin","python")
+    if not os.path.isfile(py):
+        return {"enabled":False,"status":"ISOLATED_CATALOG_RUNTIME_NOT_INSTALLED","entries":[]}
+    try:
+        env=os.environ.copy(); env["PYTHONPATH"]=HERE
+        p=subprocess.run([py,os.path.join(HERE,"shortcut_catalog.py"),root],
+                         capture_output=True,text=True,timeout=8,env=env)
+        if p.returncode: raise RuntimeError((p.stderr or p.stdout)[-500:])
+        if len(p.stdout)>262144: raise RuntimeError("catalog response exceeded output limit")
+        entries=json.loads(p.stdout)
+        if not isinstance(entries,list): raise RuntimeError("catalog returned invalid data")
+        return {"enabled":True,"status":"UNTRUSTED_METADATA_ONLY","entries":entries}
+    except Exception as e:
+        return {"enabled":False,"status":"CATALOG_READ_FAILED","error":str(e)[:500],"entries":[]}
+
 def act(a,d):
     if a=="generate": generate(str(d["goal"]),str(d["risk"]),max(1,int(d["budget"])))
     elif a in("approve","reject"):
@@ -153,6 +175,7 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.local(): return self.send(403,b"{}")
         if self.path=="/state": return self.send(200,self.state())
+        if self.path=="/shortcuts": return self.send(200,json.dumps(shortcut_catalog()).encode())
         with open(os.path.join(HERE,"index.html"),"rb") as f: self.send(200,f.read(),"text/html; charset=utf-8")
     def do_POST(self):
         # custom header + Host check: other websites cannot drive this server
