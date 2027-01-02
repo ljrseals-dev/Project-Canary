@@ -1,4 +1,5 @@
 name: verify
+# Agentic Shortcut catalog and dashboard regression tests run in the isolated adapter step.
 on:
   pull_request:
   push:
