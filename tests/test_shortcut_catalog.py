@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from shortcut_catalog import MAX_MANIFEST_BYTES, describe_manifest, load_manifest
+from shortcut_catalog import MAX_MANIFEST_BYTES, describe_manifest, list_catalog, load_manifest
 
 
 def minimal_manifest(kind="resource"):
@@ -74,3 +74,27 @@ def test_non_object_json_rejected(tmp_path: Path):
     path.write_text("[]", encoding="utf-8")
     with pytest.raises(ValueError, match="root"):
         load_manifest(path)
+
+
+def test_catalog_lists_valid_and_rejected_entries_without_execution(tmp_path: Path):
+    write_manifest(tmp_path / "valid.aglnk", minimal_manifest())
+    (tmp_path / "invalid.aglnk").write_text("{", encoding="utf-8")
+    entries = list_catalog(tmp_path)
+    assert len(entries) == 2
+    assert entries[0]["status"] == "UNTRUSTED_METADATA_ONLY"
+    assert entries[0]["execution_enabled"] is False
+    assert entries[0]["resolution_enabled"] is False
+    assert entries[1]["status"] == "REJECTED_METADATA"
+    assert entries[1]["execution_enabled"] is False
+
+
+def test_catalog_rejects_symlink_directory(tmp_path: Path):
+    real = tmp_path / "real"
+    real.mkdir()
+    alias = tmp_path / "alias"
+    try:
+        alias.symlink_to(real, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("directory symlinks unavailable on this platform")
+    with pytest.raises(ValueError, match="real directory"):
+        list_catalog(alias)
