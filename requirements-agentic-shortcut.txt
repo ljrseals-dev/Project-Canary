@@ -1,0 +1,2 @@
+# Agentic Shortcut is isolated from the execution path until upstream security gaps are closed.
+aglnk @ git+https://github.com/ljrseals-dev/Agentic-shortcut.git@7298ed04bd41d7a5e5742f673d8305fe7a577e3c
