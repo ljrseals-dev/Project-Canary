@@ -8,6 +8,8 @@ signature or trust validation.
 from __future__ import annotations
 
 import json
+import os
+import stat
 from pathlib import Path
 from typing import Any
 
@@ -17,22 +19,40 @@ MAX_MANIFEST_BYTES = 1_048_576
 EXECUTABLE_KINDS = {"executable"}
 
 
+def _read_bounded_regular_file(source: Path) -> bytes:
+    """Open without following symlinks and read at most MAX_MANIFEST_BYTES + 1."""
+    nofollow = getattr(os, "O_NOFOLLOW", None)
+    if nofollow is None:
+        raise OSError("safe manifest intake requires O_NOFOLLOW support")
+    flags = os.O_RDONLY | nofollow | getattr(os, "O_CLOEXEC", 0)
+    fd = os.open(source, flags)
+    try:
+        metadata = os.fstat(fd)
+        if not stat.S_ISREG(metadata.st_mode):
+            raise ValueError("manifest must be a regular, non-symlink file")
+        with os.fdopen(fd, "rb", closefd=False) as stream:
+            raw = stream.read(MAX_MANIFEST_BYTES + 1)
+    finally:
+        os.close(fd)
+    if len(raw) > MAX_MANIFEST_BYTES:
+        raise ValueError(f"manifest exceeds {MAX_MANIFEST_BYTES} bytes")
+    return raw
+
+
 def load_manifest(path: str | Path) -> AgentLink:
     """Load a local .aglnk manifest as untrusted metadata only."""
     source = Path(path)
     if source.suffix != ".aglnk":
         raise ValueError("manifest must use the .aglnk extension")
-    if source.is_symlink() or not source.is_file():
-        raise ValueError("manifest must be a regular, non-symlink file")
-    size = source.stat().st_size
-    if size > MAX_MANIFEST_BYTES:
-        raise ValueError(f"manifest exceeds {MAX_MANIFEST_BYTES} bytes")
-    raw: Any = json.loads(source.read_text(encoding="utf-8"))
+    raw = json.loads(_read_bounded_regular_file(source).decode("utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError("manifest root must be a JSON object")
     link = AgentLink.from_dict(raw)
     if link.kind in EXECUTABLE_KINDS:
         raise ValueError("executable .aglnk targets are not accepted by Project Canary")
-    if link.capabilities.required or link.capabilities.optional:
-        raise ValueError("capability-bearing manifests are catalog-only and are rejected")
+    capabilities = link.capabilities
+    if capabilities.required or capabilities.optional or capabilities.denied:
+        raise ValueError("capability-bearing manifests are rejected by the metadata-only catalog")
     return link
 
 
