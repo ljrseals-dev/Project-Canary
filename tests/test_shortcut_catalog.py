@@ -81,11 +81,12 @@ def test_catalog_lists_valid_and_rejected_entries_without_execution(tmp_path: Pa
     (tmp_path / "invalid.aglnk").write_text("{", encoding="utf-8")
     entries = list_catalog(tmp_path)
     assert len(entries) == 2
-    assert entries[0]["status"] == "UNTRUSTED_METADATA_ONLY"
-    assert entries[0]["execution_enabled"] is False
-    assert entries[0]["resolution_enabled"] is False
-    assert entries[1]["status"] == "REJECTED_METADATA"
-    assert entries[1]["execution_enabled"] is False
+    by_name = {entry["filename"]: entry for entry in entries}
+    assert by_name["valid.aglnk"]["status"] == "UNTRUSTED_METADATA_ONLY"
+    assert by_name["valid.aglnk"]["execution_enabled"] is False
+    assert by_name["valid.aglnk"]["resolution_enabled"] is False
+    assert by_name["invalid.aglnk"]["status"] == "REJECTED_METADATA"
+    assert by_name["invalid.aglnk"]["execution_enabled"] is False
 
 
 def test_catalog_rejects_symlink_directory(tmp_path: Path):
