@@ -34,6 +34,8 @@ def test_dashboard_has_all_primary_views_and_unique_ids():
 
 
 def test_dashboard_uses_only_existing_agentos_action_routes():
+    parser = DashboardParser()
+    parser.feed(HTML)
     routes = {b["data-action"] for b in parser.buttons if "data-action" in b}
     assert routes == {"generate", "approve", "reject", "fact", "promote"}
     assert "fetch('/state'" in HTML
