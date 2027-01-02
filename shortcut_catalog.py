@@ -71,3 +71,45 @@ def describe_manifest(path: str | Path) -> dict[str, Any]:
         "resolution_enabled": False,
         "signature_verified": False,
     }
+
+
+
+def list_catalog(directory: str | Path) -> list[dict[str, Any]]:
+    """Describe local .aglnk files from one fixed catalog directory.
+
+    The directory itself must be a real directory, not a symlink. Each entry
+    is independently bounded and opened without following symlinks. Errors
+    are reported as data; no target resolution or execution occurs.
+    """
+    root = Path(directory)
+    metadata = root.lstat()
+    if not stat.S_ISDIR(metadata.st_mode):
+        raise ValueError("catalog path must be a real directory")
+    results: list[dict[str, Any]] = []
+    for source in sorted(root.glob("*.aglnk"), key=lambda item: item.name):
+        try:
+            item = describe_manifest(source)
+            item["filename"] = source.name
+            item["intake_error"] = None
+        except Exception as exc:
+            item = {
+                "filename": source.name,
+                "status": "REJECTED_METADATA",
+                "intake_error": f"{type(exc).__name__}: {exc}"[:300],
+                "execution_enabled": False,
+                "resolution_enabled": False,
+                "signature_verified": False,
+            }
+        results.append(item)
+        if len(results) >= 100:
+            break
+    return results
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="List a local Agentic Shortcut metadata catalog")
+    parser.add_argument("directory")
+    args = parser.parse_args()
+    print(json.dumps(list_catalog(args.directory), sort_keys=True))
