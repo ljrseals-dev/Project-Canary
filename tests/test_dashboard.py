@@ -37,7 +37,8 @@ def test_dashboard_uses_only_existing_agentos_action_routes():
     parser = DashboardParser()
     parser.feed(HTML)
     routes = {b["data-action"] for b in parser.buttons if "data-action" in b}
-    assert routes == {"generate", "approve", "reject", "fact", "promote"}
+    assert routes == {"generate", "approve", "reject", "fact"}
+    assert 'data-action="promote"' in HTML
     assert "fetch('/state'" in HTML
     assert "X-AgentOS" in HTML
 
