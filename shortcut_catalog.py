@@ -60,11 +60,11 @@ def describe_manifest(path: str | Path) -> dict[str, Any]:
     """Return a safe summary; never resolve or expand the referenced target."""
     link = load_manifest(path)
     return {
-        "id": link.id,
-        "name": link.name,
-        "kind": link.kind,
-        "target_uri": link.target.uri,
-        "expansion_mode": link.expansion.mode,
+        "id": str(link.id)[:256],
+        "name": str(link.name)[:256],
+        "kind": str(link.kind)[:64],
+        "target_uri": str(link.target.uri)[:2048],
+        "expansion_mode": str(link.expansion.mode)[:128],
         "required_capabilities": [],
         "status": "UNTRUSTED_METADATA_ONLY",
         "execution_enabled": False,
