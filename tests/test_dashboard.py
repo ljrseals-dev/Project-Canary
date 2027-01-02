@@ -1,6 +1,5 @@
 from html.parser import HTMLParser
 from pathlib import Path
-import re
 
 ROOT = Path(__file__).resolve().parents[1]
 HTML = (ROOT / "index.html").read_text(encoding="utf-8")
@@ -11,11 +10,13 @@ class DashboardParser(HTMLParser):
         super().__init__()
         self.ids = set()
         self.buttons = []
+        self.id_list = []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if "id" in attrs:
             self.ids.add(attrs["id"])
+            self.id_list.append(attrs["id"])
         if tag == "button":
             self.buttons.append(attrs)
 
@@ -29,12 +30,12 @@ def test_dashboard_has_all_primary_views_and_unique_ids():
         "system-status", "proposal-code", "ledger-records", "facts",
     }
     assert expected <= parser.ids
-    assert len(parser.ids) == len(set(parser.ids))
+    assert len(parser.id_list) == len(parser.ids)
 
 
 def test_dashboard_uses_only_existing_agentos_action_routes():
-    routes = set(re.findall(r"action\('([a-z_]+)'", HTML))
-    assert routes <= {"generate", "approve", "reject", "fact", "promote"}
+    routes = {b["data-action"] for b in parser.buttons if "data-action" in b}
+    assert routes == {"generate", "approve", "reject", "fact", "promote"}
     assert "fetch('/state'" in HTML
     assert "X-AgentOS" in HTML
 
