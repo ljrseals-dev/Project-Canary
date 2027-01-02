@@ -1,9 +1,10 @@
 import json
+import os
 from pathlib import Path
 
 import pytest
 
-from shortcut_catalog import describe_manifest, load_manifest
+from shortcut_catalog import MAX_MANIFEST_BYTES, describe_manifest, load_manifest
 
 
 def minimal_manifest(kind="resource"):
@@ -16,9 +17,13 @@ def minimal_manifest(kind="resource"):
     }
 
 
+def write_manifest(path: Path, data):
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
 def test_metadata_only_summary(tmp_path: Path):
-    path = tmp_path / "fixture.aglnk"
-    path.write_text(json.dumps(minimal_manifest()), encoding="utf-8")
+    path = write_manifest(tmp_path / "fixture.aglnk", minimal_manifest())
     result = describe_manifest(path)
     assert result["status"] == "UNTRUSTED_METADATA_ONLY"
     assert result["execution_enabled"] is False
@@ -27,23 +32,46 @@ def test_metadata_only_summary(tmp_path: Path):
 
 
 def test_executable_kind_rejected(tmp_path: Path):
-    path = tmp_path / "exec.aglnk"
-    path.write_text(json.dumps(minimal_manifest("executable")), encoding="utf-8")
+    path = write_manifest(tmp_path / "exec.aglnk", minimal_manifest("executable"))
     with pytest.raises(ValueError, match="executable"):
         load_manifest(path)
 
 
 def test_wrong_extension_rejected(tmp_path: Path):
-    path = tmp_path / "fixture.json"
-    path.write_text(json.dumps(minimal_manifest()), encoding="utf-8")
+    path = write_manifest(tmp_path / "fixture.json", minimal_manifest())
     with pytest.raises(ValueError, match="extension"):
         load_manifest(path)
 
 
-def test_capability_bearing_manifest_rejected(tmp_path: Path):
+@pytest.mark.parametrize("capability_field", ["required", "optional", "denied"])
+def test_any_capability_bearing_manifest_rejected(tmp_path: Path, capability_field: str):
     data = minimal_manifest()
-    data["capabilities"] = {"required": ["fs.read:/"], "optional": [], "denied": []}
-    path = tmp_path / "caps.aglnk"
-    path.write_text(json.dumps(data), encoding="utf-8")
-    with pytest.raises(ValueError, match="capability"):
+    data["capabilities"] = {capability_field: ["fs.read:/"]}
+    path = write_manifest(tmp_path / f"{capability_field}.aglnk", data)
+    with pytest.raises(ValueError, match="capability-bearing"):
+        load_manifest(path)
+
+
+def test_oversized_manifest_rejected_before_full_read(tmp_path: Path):
+    path = tmp_path / "large.aglnk"
+    path.write_bytes(b" " * (MAX_MANIFEST_BYTES + 1))
+    with pytest.raises(ValueError, match="exceeds"):
+        load_manifest(path)
+
+
+def test_symlink_manifest_rejected(tmp_path: Path):
+    target = write_manifest(tmp_path / "target.aglnk", minimal_manifest())
+    link = tmp_path / "link.aglnk"
+    try:
+        link.symlink_to(target)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks unavailable on this platform")
+    with pytest.raises(OSError):
+        load_manifest(link)
+
+
+def test_non_object_json_rejected(tmp_path: Path):
+    path = tmp_path / "array.aglnk"
+    path.write_text("[]", encoding="utf-8")
+    with pytest.raises(ValueError, match="root"):
         load_manifest(path)
