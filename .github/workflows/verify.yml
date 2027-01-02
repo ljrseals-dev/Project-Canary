@@ -24,7 +24,7 @@ jobs:
           python3 -m venv /tmp/canary-aglnk-venv
           /tmp/canary-aglnk-venv/bin/python -m pip install "setuptools==75.8.0" "pytest==8.3.5"
           /tmp/canary-aglnk-venv/bin/python -m pip install --no-build-isolation -r requirements-agentic-shortcut.txt
-          PYTHONPATH="$PWD" /tmp/canary-aglnk-venv/bin/python -m pytest -q tests/test_shortcut_catalog.py
+          PYTHONPATH="$PWD" /tmp/canary-aglnk-venv/bin/python -m pytest -q tests/test_shortcut_catalog.py tests/test_dashboard.py
       - name: Install OS test dependencies
         run: |
           sudo apt-get update
