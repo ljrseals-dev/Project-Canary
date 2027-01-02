@@ -19,10 +19,12 @@ silently changing the existing desktop installer or system Python environment.
 ## Current integration level: catalog only
 
 `shortcut_catalog.py` accepts local `.aglnk` files and validates their schema.
-It does not resolve targets, fetch URLs, expand child links, grant capabilities,
-run tools, or execute workflows. Its output explicitly reports
-`UNTRUSTED_METADATA_ONLY`; schema validation is not signature verification.
-Executable targets and capability-bearing manifests are rejected.
+Intake opens files without following symlinks, requires a regular file, and reads
+at most 1 MiB plus one detection byte. It does not resolve targets, fetch URLs,
+expand child links, grant capabilities, run tools, or execute workflows. Its
+output explicitly reports `UNTRUSTED_METADATA_ONLY`; schema validation is not
+signature verification. Executable targets and manifests declaring any required,
+optional, or denied capabilities are rejected.
 
 Do not connect this adapter to `agentos.py`'s `generate`, `approve`, `act`, or
 `sandbox` paths. Do not treat a manifest's self-declared `signed_fields`, hashes,
@@ -57,6 +59,11 @@ upstream tests pass without running them against the pinned commit.
 
 ## Validation status
 
-This change is a source-level integration scaffold. Tests and installation have
-**NOT RUN** in this environment. No runtime integration, signature verification,
-sandbox strengthening, or security certification is claimed.
+This change remains a source-level integration scaffold. A dedicated isolated
+adapter-test step is now configured in GitHub Actions, but it has not yet produced
+a run for the updated head. Dependency installation and adapter tests are
+therefore **NOT VERIFIED**. The last observed full verification run failed in the
+pre-existing `mymodular` `for_clauses.myc` compiler test; the same failure is
+present on the `main` base commit before this integration. No runtime integration,
+signature verification, sandbox strengthening, or security certification is
+claimed.
